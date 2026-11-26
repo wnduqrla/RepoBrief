@@ -1,56 +1,62 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <style>
-  /* README 대표 이미지. 800x360 CSS px를 2배로 렌더해 1600x720 PNG로 만든다. ?lang=ko|en */
+  /* README 대표 이미지. 폭 800 CSS px를 2배로 렌더(높이는 캡처에 맞춰 render.sh가 정함). ?lang=ko|en
+     위: 실제 화면 캡처 카드 / 아래: 세 줄(문제·해결·대상)이 무엇인지 설명하는 카드 세 장 */
   @font-face { font-family: 'Mona Sans'; src: url('../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 200 900; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 800px; height: 360px; overflow: hidden; }
-  html { background: #EEF1F5; }
+  html, body { width: 800px; overflow: hidden; }
+  html { background: transparent; }
   body {
     font-family: 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
     color: #1F2328;
     background:
-      radial-gradient(520px 260px at 92% 8%, #F5A52426, transparent 70%),
-      radial-gradient(600px 300px at 0% 100%, #1F232812, transparent 70%),
+      radial-gradient(520px 260px at 92% 6%, #F5A52426, transparent 70%),
+      radial-gradient(600px 300px at 0% 100%, #1F232810, transparent 70%),
       linear-gradient(180deg, #F6F8FA, #EEF1F5);
-    position: relative; overflow: hidden;
+    position: relative; padding: 32px 40px 28px; min-height: 100vh; border-radius: 20px; overflow: hidden;
   }
-  .card {
-    position: absolute; left: 56px; top: 40px; width: 688px;
+  .shot {
+    width: 720px;
     background: #fff; border: 1px solid #D1D9E0; border-radius: 14px;
     box-shadow: 0 1px 2px #1F23280F, 0 12px 32px -8px #1F232829;
     overflow: hidden;
   }
-  .card img { display: block; width: 692px; margin: -2px; }
+  .shot img { display: block; width: 724px; margin: -2px; }
   .mark {
     position: absolute; width: 24px; height: 24px; border-radius: 50%;
     background: #F5A524; color: #1F2328; font: 700 13px/24px 'Mona Sans', sans-serif; text-align: center;
     box-shadow: 0 0 0 3px #fff, 0 2px 6px #1F232840;
   }
-  .legend {
-    position: absolute; left: 56px; right: 56px; bottom: 22px;
-    display: flex; gap: 28px; justify-content: center; font-size: 14px; font-weight: 500; color: #59636E;
+  .cards {
+    margin-top: 22px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
   }
-  .legend span { display: inline-flex; align-items: center; gap: 8px; }
-  .legend i {
-    display: inline-block; width: 20px; height: 20px; border-radius: 50%;
-    background: #F5A524; color: #1F2328; font: 700 11px/20px 'Mona Sans', sans-serif; font-style: normal; text-align: center;
+  .card {
+    background: #fffffff2; border: 1px solid #D1D9E0; border-radius: 12px; padding: 12px 14px;
   }
-  .legend b { color: #1F2328; font-weight: 600; }
+  .card h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; }
+  .card h3 i {
+    width: 20px; height: 20px; border-radius: 50%; background: #F5A524;
+    font: 700 11px/20px 'Mona Sans', sans-serif; font-style: normal; text-align: center;
+  }
+  .card p { margin-top: 4px; padding-left: 28px; font-size: 13px; line-height: 1.45; color: #59636E; }
 </style></head>
 <body>
-  <div class="card"><img id="shot" alt=""></div>
-  <!-- 마커 위치: 스크린샷 좌표 × (688/1568) + 카드 위치 -->
-  <div class="mark" id="mark1" style="left: 552px; top: 32px;">1</div>
-  <div class="mark" style="left: 46px; top: 110px;">2</div>
-  <div class="legend" id="legend"></div>
+  <div class="shot"><img id="shot" alt=""></div>
+  <div class="mark" id="mark1" style="left: 568px; top: 24px;">✦</div>
+  <div class="cards" id="cards"></div>
   <script>
     const lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ko';
     document.documentElement.lang = lang;
     document.getElementById('shot').src = `trending-summary-${lang}.png`;
-    if (lang === 'en') document.getElementById('mark1').style.left = '522px'; // 'Summarize' 버튼이 더 넓다
-    document.getElementById('legend').innerHTML = lang === 'en'
-      ? '<span><i>1</i><b>Summarize</b> next to Star</span><span><i>2</i><b>Problem · Solution · Audience</b> in three lines</span>'
-      : '<span><i>1</i><b>Star 옆 요약 버튼</b> 한 번</span><span><i>2</i><b>문제 · 해결 · 대상</b> 세 줄 요약</span>';
+    // 요약 버튼 위치 표시(영어 'Summarize' 버튼이 더 넓다)
+    document.getElementById('mark1').style.left = lang === 'en' ? '540px' : '568px';
+    const items = lang === 'en'
+      ? [['Problem', 'The pain point behind it'], ['Solution', 'How it solves it'], ['Audience', 'Who needs it']]
+      : [['문제', '이 프로젝트가 출발한 불편함'], ['해결', '그 문제를 푸는 방식'], ['대상', '이 레포가 필요한 사람']];
+    document.getElementById('cards').innerHTML = items
+      .map(([t, d], i) => `<div class="card"><h3><i>${i + 1}</i>${t}</h3><p>${d}</p></div>`)
+      .join('');
   </script>
 </body></html>

@@ -1,0 +1,44 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { CACHE_MAX_ENTRIES, CACHE_TTL_MS, clearCache, getCached, setCached } from '@/lib/cache';
+import type { ModelId } from '@/lib/types';
+
+const s = { problem: 'p', solution: 's', audience: 'a' };
+const e = (createdAt: number, model: ModelId = 'gemini-3.1-flash-lite') => ({ summary: s, model, lowInfo: false, createdAt });
+
+describe('cache', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('대소문자가 달라도 같은 캐시', async () => {
+    await setCached({ owner: 'Foo', name: 'Bar' }, e(0));
+    expect(await getCached({ owner: 'foo', name: 'bar' }, 'gemini-3.1-flash-lite', 1)).not.toBeNull();
+  });
+
+  it('7일이 지나면 없음', async () => {
+    await setCached({ owner: 'a', name: 'b' }, e(0));
+    expect(await getCached({ owner: 'a', name: 'b' }, 'gemini-3.1-flash-lite', CACHE_TTL_MS + 1)).toBeNull();
+  });
+
+  it('7일 안이면 있음', async () => {
+    await setCached({ owner: 'a', name: 'b' }, e(0));
+    expect(await getCached({ owner: 'a', name: 'b' }, 'gemini-3.1-flash-lite', CACHE_TTL_MS - 1)).toEqual(e(0));
+  });
+
+  it('모델이 다르면 없음', async () => {
+    await setCached({ owner: 'a', name: 'b' }, e(0));
+    expect(await getCached({ owner: 'a', name: 'b' }, 'gemini-3.8-flash', 1)).toBeNull();
+  });
+
+  it('500개를 넘으면 가장 오래된 것부터 지운다', async () => {
+    for (let i = 0; i <= CACHE_MAX_ENTRIES; i++) await setCached({ owner: 'o', name: `r${i}` }, e(i));
+    expect(await getCached({ owner: 'o', name: 'r0' }, 'gemini-3.1-flash-lite', 600)).toBeNull();
+    expect(await getCached({ owner: 'o', name: 'r1' }, 'gemini-3.1-flash-lite', 600)).not.toBeNull();
+    expect(await getCached({ owner: 'o', name: `r${CACHE_MAX_ENTRIES}` }, 'gemini-3.1-flash-lite', 600)).not.toBeNull();
+  });
+
+  it('clearCache 후 비어 있음', async () => {
+    await setCached({ owner: 'a', name: 'b' }, e(0));
+    await clearCache();
+    expect(await getCached({ owner: 'a', name: 'b' }, 'gemini-3.1-flash-lite', 1)).toBeNull();
+  });
+});

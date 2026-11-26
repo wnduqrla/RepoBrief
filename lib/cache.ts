@@ -1,0 +1,48 @@
+import { storage } from 'wxt/utils/storage';
+import type { ModelId, RepoRef, Summary } from './types';
+
+export const CACHE_TTL_MS = 604_800_000;
+export const CACHE_MAX_ENTRIES = 500;
+
+export interface CacheEntry {
+  summary: Summary;
+  model: ModelId;
+  lowInfo: boolean;
+  createdAt: number;
+}
+
+const cacheItem = storage.defineItem<Record<string, CacheEntry>>('local:summaryCache', {
+  fallback: {},
+});
+
+export function cacheKey(ref: RepoRef): string {
+  return `${ref.owner}/${ref.name}`.toLowerCase();
+}
+
+export async function getCached(
+  ref: RepoRef,
+  model: ModelId,
+  now: number = Date.now(),
+): Promise<CacheEntry | null> {
+  const entry = (await cacheItem.getValue())[cacheKey(ref)];
+  if (!entry) return null;
+  if (entry.model !== model) return null;
+  if (now - entry.createdAt > CACHE_TTL_MS) return null;
+  return entry;
+}
+
+export async function setCached(ref: RepoRef, entry: CacheEntry): Promise<void> {
+  const all = { ...(await cacheItem.getValue()), [cacheKey(ref)]: entry };
+  const keys = Object.keys(all);
+  if (keys.length > CACHE_MAX_ENTRIES) {
+    keys
+      .sort((a, b) => all[a]!.createdAt - all[b]!.createdAt)
+      .slice(0, keys.length - CACHE_MAX_ENTRIES)
+      .forEach((k) => delete all[k]);
+  }
+  await cacheItem.setValue(all);
+}
+
+export async function clearCache(): Promise<void> {
+  await cacheItem.removeValue();
+}

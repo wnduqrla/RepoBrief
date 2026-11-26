@@ -75,6 +75,8 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
           finish(p);
           break;
         case 'error':
+          // 원인을 콘솔에 남겨 버그 제보·디버깅에 쓴다(키 같은 민감 정보는 detail에 들어가지 않는다).
+          if (e.detail) console.warn(`[RepoBrief] ${o.ref.owner}/${o.ref.name} 요약 실패:`, e.kind, e.detail);
           o.panel.render(errorState(e.kind, e.retryAfterSec));
           finish(p);
           break;

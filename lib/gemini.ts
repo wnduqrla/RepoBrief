@@ -12,9 +12,15 @@ interface GeminiErrorDetail {
 
 async function errorFromResponse(res: Response): Promise<SummarizeError> {
   let details: GeminiErrorDetail[] = [];
+  let status = '';
+  let message = '';
   try {
-    const parsed = (await res.json()) as { error?: { details?: GeminiErrorDetail[] } };
+    const parsed = (await res.json()) as {
+      error?: { details?: GeminiErrorDetail[]; status?: string; message?: string };
+    };
     details = parsed.error?.details ?? [];
+    status = parsed.error?.status ?? '';
+    message = parsed.error?.message ?? '';
   } catch {
     // 본문이 JSON이 아니면 상태 코드만으로 판단한다.
   }
@@ -28,7 +34,8 @@ async function errorFromResponse(res: Response): Promise<SummarizeError> {
   if (res.status === 400 && details.some((d) => d.reason === 'API_KEY_INVALID')) {
     return new SummarizeError('invalid-key');
   }
-  return new SummarizeError('unknown');
+  const detail = `gemini http ${res.status}${status ? ` ${status}` : ''}${message ? `: ${message.slice(0, 200)}` : ''}`;
+  return new SummarizeError('unknown', undefined, detail);
 }
 
 async function request(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<Response> {
@@ -93,8 +100,8 @@ export async function* streamGenerate(
     reader.releaseLock();
   }
   // STOP이 아닌 종료(MAX_TOKENS, SAFETY 등)는 잘린 결과일 수 있으니 완성으로 보지 않는다.
-  if (!finishReason) throw new SummarizeError('network');
-  if (finishReason !== 'STOP') throw new SummarizeError('unknown');
+  if (!finishReason) throw new SummarizeError('network', undefined, 'gemini stream ended without finishReason');
+  if (finishReason !== 'STOP') throw new SummarizeError('unknown', undefined, `gemini finishReason ${finishReason}`);
 }
 
 export async function testApiKey(

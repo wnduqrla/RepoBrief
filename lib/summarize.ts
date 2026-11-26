@@ -69,7 +69,10 @@ export async function summarize(
     if (stopped()) throw new DOMException('stopped', 'AbortError');
 
     const parsed = parseSections(text);
-    if (!isCompleteSummary(parsed)) return send({ type: 'error', kind: 'unknown' });
+    if (!isCompleteSummary(parsed)) {
+      const missing = (['problem', 'solution', 'audience'] as const).filter((k) => !parsed[k]);
+      return send({ type: 'error', kind: 'unknown', detail: `parse: missing ${missing.join(',')} (len ${text.length})` });
+    }
 
     await deps.setCached(ref, { summary: parsed, model, locale, lowInfo: ctx.lowInfo, createdAt: deps.now() });
     send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
@@ -77,14 +80,15 @@ export async function summarize(
     if (signal.aborted) return;
     if (timedOut) return send({ type: 'error', kind: 'network' });
     if (e instanceof SummarizeError) {
-      send(
-        e.retryAfterSec === undefined
-          ? { type: 'error', kind: e.kind }
-          : { type: 'error', kind: e.kind, retryAfterSec: e.retryAfterSec },
-      );
+      send({
+        type: 'error',
+        kind: e.kind,
+        ...(e.retryAfterSec !== undefined && { retryAfterSec: e.retryAfterSec }),
+        ...(e.detail && { detail: e.detail }),
+      });
       return;
     }
-    send({ type: 'error', kind: 'unknown' });
+    send({ type: 'error', kind: 'unknown', detail: String(e).slice(0, 200) });
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', onOuterAbort);

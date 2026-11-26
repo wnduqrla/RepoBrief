@@ -34,7 +34,7 @@ export type SummarizeEvent =
   /** 지금까지 누적된 전체 텍스트 */
   | { type: 'delta'; text: string }
   | { type: 'done'; summary: Summary; model: ModelId; lowInfo: boolean; cached: boolean }
-  | { type: 'error'; kind: ErrorKind; retryAfterSec?: number };
+  | { type: 'error'; kind: ErrorKind; retryAfterSec?: number; detail?: string };
 
 export type SummarizeRequest = { type: 'summarize'; ref: RepoRef };
 

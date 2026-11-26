@@ -78,10 +78,10 @@ describe('summarize', () => {
     expect(deps.getCached).toHaveBeenCalledWith(ref, 'gemini-3.1-flash-lite', 'ko');
   });
 
-  it('형식이 깨지면 unknown, 캐시 안 함', async () => {
-    const deps = makeDeps({}, ['그냥 설명']);
+  it('형식이 깨지면 unknown, 캐시 안 함, 빠진 항목을 진단 정보로', async () => {
+    const deps = makeDeps({}, ['문제: A\n해결: B']);
     const events = await run(deps);
-    expect(events.at(-1)).toEqual({ type: 'error', kind: 'unknown' });
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'unknown', detail: 'parse: missing audience (len 11)' });
     expect(deps.setCached).not.toHaveBeenCalled();
   });
 
@@ -94,13 +94,22 @@ describe('summarize', () => {
     expect((await run(deps)).at(-1)).toEqual({ type: 'error', kind: 'rate-limited', retryAfterSec: 12 });
   });
 
-  it('예상 못 한 예외는 unknown', async () => {
+  it('예상 못 한 예외는 unknown, 메시지를 진단 정보로', async () => {
     const deps = makeDeps({
       loadContext: vi.fn(async () => {
         throw new Error('boom');
       }),
     });
-    expect(await run(deps)).toEqual([{ type: 'error', kind: 'unknown' }]);
+    expect(await run(deps)).toEqual([{ type: 'error', kind: 'unknown', detail: 'Error: boom' }]);
+  });
+
+  it('SummarizeError의 진단 정보를 그대로 전달', async () => {
+    const deps = makeDeps({
+      stream: vi.fn(async function* () {
+        throw new SummarizeError('unknown', undefined, 'gemini http 503 UNAVAILABLE: busy');
+      }),
+    });
+    expect((await run(deps)).at(-1)).toEqual({ type: 'error', kind: 'unknown', detail: 'gemini http 503 UNAVAILABLE: busy' });
   });
 
   it('중간에 abort되면 이벤트·캐시 없이 끝남', async () => {

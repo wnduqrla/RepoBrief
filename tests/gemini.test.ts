@@ -55,7 +55,7 @@ describe('streamGenerate', () => {
 
   it('MAX_TOKENS 등으로 끝나면 unknown (잘린 결과를 완성으로 보지 않음)', async () => {
     const f = vi.fn(async () => sse(part('문제: A\n해결: B\n대상: C'), part(' 잘', 'MAX_TOKENS')));
-    await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown' });
+    await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown', detail: 'gemini finishReason MAX_TOKENS' });
   });
 
   it('finishReason 없이 스트림이 끊기면 network', async () => {
@@ -82,9 +82,14 @@ describe('streamGenerate', () => {
     await expect(collect(f)).rejects.toMatchObject({ kind: 'invalid-key' });
   });
 
-  it('그 밖의 400은 unknown', async () => {
-    const f = vi.fn(async () => errBody(400, { code: 400, message: 'bad' }));
-    await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown' });
+  it('그 밖의 400은 unknown, 진단 정보에 상태와 메시지', async () => {
+    const f = vi.fn(async () => errBody(400, { code: 400, status: 'INVALID_ARGUMENT', message: 'bad' }));
+    await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown', detail: 'gemini http 400 INVALID_ARGUMENT: bad' });
+  });
+
+  it('503 같은 서버 오류도 진단 정보를 남긴다', async () => {
+    const f = vi.fn(async () => errBody(503, { code: 503, status: 'UNAVAILABLE', message: 'The model is overloaded.' }));
+    await expect(collect(f)).rejects.toMatchObject({ detail: 'gemini http 503 UNAVAILABLE: The model is overloaded.' });
   });
 
   it('fetch TypeError는 network', async () => {

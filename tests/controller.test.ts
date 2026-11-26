@@ -125,4 +125,13 @@ describe('createSummaryController', () => {
     c.toggle();
     expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'unknown' });
   });
+
+  it('오류에 진단 정보가 있으면 콘솔에 남긴다(키는 포함되지 않음)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { c, ports } = setup();
+    c.toggle();
+    ports[0]!.emit({ type: 'error', kind: 'unknown', detail: 'gemini http 503 UNAVAILABLE: busy' });
+    expect(warn).toHaveBeenCalledWith('[RepoBrief] o/r 요약 실패:', 'unknown', 'gemini http 503 UNAVAILABLE: busy');
+    warn.mockRestore();
+  });
 });

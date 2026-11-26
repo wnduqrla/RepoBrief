@@ -35,6 +35,8 @@ async function errorFromResponse(res: Response): Promise<SummarizeError> {
     return new SummarizeError('invalid-key');
   }
   const detail = `gemini http ${res.status}${status ? ` ${status}` : ''}${message ? `: ${message.slice(0, 200)}` : ''}`;
+  // 5xx는 Gemini 쪽 일시적 과부하(예: 503 "high demand"). 잠시 뒤 다시 하면 된다.
+  if ([500, 502, 503, 504].includes(res.status)) return new SummarizeError('busy', undefined, detail);
   return new SummarizeError('unknown', undefined, detail);
 }
 

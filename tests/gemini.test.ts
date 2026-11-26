@@ -87,9 +87,11 @@ describe('streamGenerate', () => {
     await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown', detail: 'gemini http 400 INVALID_ARGUMENT: bad' });
   });
 
-  it('503 같은 서버 오류도 진단 정보를 남긴다', async () => {
-    const f = vi.fn(async () => errBody(503, { code: 503, status: 'UNAVAILABLE', message: 'The model is overloaded.' }));
-    await expect(collect(f)).rejects.toMatchObject({ detail: 'gemini http 503 UNAVAILABLE: The model is overloaded.' });
+  it('500·502·503·504는 busy(일시적 서버 과부하), 진단 정보 포함', async () => {
+    for (const status of [500, 502, 503, 504]) {
+      const f = vi.fn(async () => errBody(status, { code: status, status: 'UNAVAILABLE', message: 'The model is overloaded.' }));
+      await expect(collect(f)).rejects.toMatchObject({ kind: 'busy', detail: `gemini http ${status} UNAVAILABLE: The model is overloaded.` });
+    }
   });
 
   it('fetch TypeError는 network', async () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CacheEntry } from '@/lib/cache';
 import { SummarizeError } from '@/lib/errors';
 import { SYSTEM_INSTRUCTIONS, type GeminiRequestBody } from '@/lib/prompt';
-import { prefetchIfNeeded, summarize, SUMMARIZE_TIMEOUT_MS, type SummarizeDeps } from '@/lib/summarize';
+import { BUSY_RETRY_DELAYS_MS, prefetchIfNeeded, summarize, SUMMARIZE_TIMEOUT_MS, type SummarizeDeps } from '@/lib/summarize';
 import type { RepoContext, SummarizeEvent } from '@/lib/types';
 
 const ref = { owner: 'o', name: 'r' };
@@ -193,5 +193,69 @@ describe('prefetchIfNeeded', () => {
     const prefetch = vi.fn();
     await prefetchIfNeeded(ref, makeDeps({ getApiKey: vi.fn(async () => '') }), prefetch);
     expect(prefetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('summarize: Gemini 과부하(busy) 자동 재시도', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function busyThen(failures: number) {
+    let calls = 0;
+    const stream = vi.fn(async function* () {
+      calls++;
+      if (calls <= failures) throw new SummarizeError('busy', undefined, 'gemini http 503 UNAVAILABLE: high demand');
+      yield '문제: A\n해결: B\n대상: C';
+    });
+    return stream as unknown as SummarizeDeps['stream'];
+  }
+
+  it('재시도 간격은 1초, 2초', () => {
+    expect(BUSY_RETRY_DELAYS_MS).toEqual([1000, 2000]);
+  });
+
+  it('두 번 busy여도 세 번째에 성공하면 오류 없이 done', async () => {
+    vi.useFakeTimers();
+    const deps = makeDeps({ stream: busyThen(2) });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(3000);
+    await done;
+    expect(deps.stream).toHaveBeenCalledTimes(3);
+    expect(events.some((e) => e.type === 'error')).toBe(false);
+    expect(events.at(-1)).toMatchObject({ type: 'done', summary });
+  });
+
+  it('세 번 모두 busy면 busy 오류(진단 정보 포함)', async () => {
+    vi.useFakeTimers();
+    const deps = makeDeps({ stream: busyThen(3) });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(3000);
+    await done;
+    expect(deps.stream).toHaveBeenCalledTimes(3);
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'busy', detail: 'gemini http 503 UNAVAILABLE: high demand' });
+  });
+
+  it('rate-limited(429)는 재시도하지 않는다', async () => {
+    const stream = vi.fn(async function* () {
+      throw new SummarizeError('rate-limited', 30);
+    });
+    const deps = makeDeps({ stream: stream as unknown as SummarizeDeps['stream'] });
+    await run(deps);
+    expect(deps.stream).toHaveBeenCalledTimes(1);
+  });
+
+  it('재시도 대기 중에 접으면 조용히 끝난다', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const deps = makeDeps({ stream: busyThen(5) });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), controller.signal);
+    await vi.advanceTimersByTimeAsync(500);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(5000);
+    await done;
+    expect(deps.stream).toHaveBeenCalledTimes(1);
+    expect(events.some((e) => e.type === 'error')).toBe(false);
   });
 });

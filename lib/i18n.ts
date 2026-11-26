@@ -82,6 +82,8 @@ const ko: Messages = {
         return `오늘 무료 한도를 다 썼거나 잠시 너무 많이 요청했어요.${retry}`;
       case 'github-rate-limited':
         return `GitHub 요청 한도에 걸렸어요.${retry || ' 잠시 후 다시 시도해 주세요.'}`;
+      case 'busy':
+        return 'Gemini 서버가 지금 붐벼요. 잠시 후 다시 시도해 주세요.';
       case 'private':
         return '비공개 레포는 지원하지 않아요.';
       case 'network':
@@ -156,6 +158,8 @@ const en: Messages = {
         return `You've hit the free limit or sent too many requests.${retry}`;
       case 'github-rate-limited':
         return `GitHub rate limit reached.${retry || ' Try again shortly.'}`;
+      case 'busy':
+        return 'Gemini is busy right now. Please try again in a moment.';
       case 'private':
         return "Private repositories aren't supported.";
       case 'network':

@@ -36,6 +36,8 @@ describe('i18n', () => {
     expect(messages('en').error('rate-limited', 37)).toBe("You've hit the free limit or sent too many requests. Try again in 37s.");
     expect(messages('en').error('private')).toBe("Private repositories aren't supported.");
     expect(messages('en').error('github-rate-limited')).toBe('GitHub rate limit reached. Try again shortly.');
+    expect(messages('ko').error('busy')).toBe('Gemini 서버가 지금 붐벼요. 잠시 후 다시 시도해 주세요.');
+    expect(messages('en').error('busy')).toBe('Gemini is busy right now. Please try again in a moment.');
   });
 
   it('모델 카드에는 설명만 있고 한도 수치는 넣지 않는다(공식 수치가 없어서)', () => {

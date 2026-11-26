@@ -8,6 +8,24 @@ import type { ModelId, RepoContext, RepoRef, SummarizeEvent } from './types';
 /** 요약 한 번에 허용하는 최대 시간. 넘으면 network 오류로 끝낸다. */
 export const SUMMARIZE_TIMEOUT_MS = 30_000;
 
+/** Gemini 과부하(busy)일 때, 아직 받은 글자가 없으면 이 간격으로 다시 요청한다. 429(한도 초과)는 다시 하지 않는다. */
+export const BUSY_RETRY_DELAYS_MS = [1000, 2000];
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
+    const t = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(new DOMException('aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export interface SummarizeDeps {
   getApiKey(): Promise<string>;
   getModel(): Promise<ModelId>;
@@ -61,10 +79,21 @@ export async function summarize(
     send({ type: 'start', model });
 
     let text = '';
-    for await (const chunk of deps.stream(apiKey, model, buildRequestBody(ctx, model, locale), inner.signal)) {
-      if (stopped()) throw new DOMException('stopped', 'AbortError');
-      text += chunk;
-      send({ type: 'delta', text });
+    const body = buildRequestBody(ctx, model, locale);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        for await (const chunk of deps.stream(apiKey, model, body, inner.signal)) {
+          if (stopped()) throw new DOMException('stopped', 'AbortError');
+          text += chunk;
+          send({ type: 'delta', text });
+        }
+        break;
+      } catch (e) {
+        const retryable =
+          e instanceof SummarizeError && e.kind === 'busy' && text === '' && attempt < BUSY_RETRY_DELAYS_MS.length;
+        if (!retryable) throw e;
+        await sleep(BUSY_RETRY_DELAYS_MS[attempt]!, inner.signal);
+      }
     }
     if (stopped()) throw new DOMException('stopped', 'AbortError');
 

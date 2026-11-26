@@ -24,6 +24,8 @@ export type ErrorKind =
   | 'no-key'
   | 'invalid-key'
   | 'rate-limited'
+  /** Gemini 서버 과부하(5xx). 잠깐 뒤 다시 하면 된다. */
+  | 'busy'
   | 'github-rate-limited'
   | 'private'
   | 'network'

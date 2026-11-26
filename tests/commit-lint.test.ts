@@ -4,10 +4,10 @@ import { checkSubject } from '../scripts/commit-lint.ts';
 describe('checkSubject', () => {
   it.each([
     'feat: support the search results page',
-    'fix(options): keep the key field focused',
+    'fix: keep the key field focused',
     'feat!: switch to a new settings format',
     'docs: update README',
-    'chore(main): release 1.1.0',
+    'chore: release 1.1.0',
     'ci: add release workflow',
   ])('accepts %s', (subject) => {
     expect(checkSubject(subject)).toBeNull();
@@ -19,7 +19,8 @@ describe('checkSubject', () => {
     'feat:missing space',
     'feature: unknown type',
     'wip',
-    'fix(Options): uppercase scope',
+    'fix(options): scoped commit',
+    'feat(api)!: scoped breaking change',
   ])('rejects %s', (subject) => {
     expect(checkSubject(subject)).not.toBeNull();
   });

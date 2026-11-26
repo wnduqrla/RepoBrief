@@ -8,12 +8,13 @@ export const COMMIT_TYPES = [
   'docs', 'chore', 'refactor', 'test', 'ci', 'build', 'style',
 ] as const;
 
-const PATTERN = new RegExp(`^(${COMMIT_TYPES.join('|')})(\\([a-z0-9._/-]+\\))?!?: \\S.*$`);
+// Scopes such as "feat(options):" are not used in this project.
+const PATTERN = new RegExp(`^(${COMMIT_TYPES.join('|')})!?: \\S.*$`);
 
 /** Returns null when the subject is valid, otherwise a reason. */
 export function checkSubject(subject: string): string | null {
   if (PATTERN.test(subject)) return null;
-  return `expected "<type>(<scope>)?: <description>" with type one of ${COMMIT_TYPES.join(', ')}`;
+  return `expected "<type>: <description>" (no scope) with type one of ${COMMIT_TYPES.join(', ')}`;
 }
 
 function main(): void {

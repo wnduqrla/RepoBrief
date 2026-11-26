@@ -14,18 +14,10 @@
   --grs-btn-border: var(--button-default-borderColor-rest, #d1d9e0);
   --grs-skeleton: var(--bgColor-neutral-muted, #818b981f);
   --grs-accent: var(--fgColor-accent, #0969da);
-  --grs-font: var(--fontStack-sansSerif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
+  --grs-font: var(--fontStack-sansSerif, "Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
 }
 
-html, body {
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--grs-fg);
-  font-family: var(--grs-font);
-  font-size: 14px;
-  line-height: 1.5;
-}
+/* WXT Shadow 루트에는 <html>/<body>가 없어서, 글꼴·색은 아래 최상위 요소에 직접 준다. */
 
 /* ---- 요약 버튼: Primer 소형 버튼(Star 버튼과 동일한 규격) ---- */
 .grs-btn {
@@ -59,6 +51,10 @@ html, body {
 .grs-panel[hidden] { display: none; }
 .grs-panel--trending { max-width: 75%; }
 .grs-panel {
+  font-family: var(--grs-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--grs-fg);
   margin-top: 12px;
   overflow: hidden;
   border: 1px solid var(--grs-border);

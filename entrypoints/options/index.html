@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>레포 3줄 요약 설정</title>
+    <meta name="manifest.open_in_tab" content="true" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>레포 3줄 요약 설정</h1>
+      <p class="lead">Gemini API 키를 넣으면 바로 쓸 수 있어요. 키는 이 브라우저에만 저장돼요.</p>
+      <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio에서 키 발급받기</a></p>
+
+      <form id="form">
+        <label for="apiKey">Gemini API 키</label>
+        <div class="row">
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." />
+          <button type="button" id="toggleKey" class="btn">보기</button>
+        </div>
+
+        <label for="model">모델</label>
+        <select id="model"></select>
+
+        <button type="submit" id="save" class="btn btn-primary">연결 테스트 후 저장</button>
+        <p id="status" role="status"></p>
+      </form>
+
+      <hr />
+      <button type="button" id="clearCache" class="btn">요약 캐시 비우기</button>
+      <p id="cacheStatus" role="status"></p>
+
+      <p class="note">무료 티어에서는 보낸 내용(공개 README)이 Google 서비스 개선에 쓰일 수 있어요.</p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

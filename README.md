@@ -24,3 +24,7 @@ Then click **✦ Summarize** next to Star on [Trending](https://github.com/trend
 - Your API key stays in this browser and is only sent to Google Gemini.
 - Only public repos are summarized: their description, topics, and README go to `api.github.com` and Gemini. No server, no analytics.
 - On the Gemini free tier, requests may be used to improve Google products. [Privacy policy](docs/privacy/index.html)
+
+## License
+
+[MIT](LICENSE)

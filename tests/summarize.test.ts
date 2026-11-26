@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { CacheEntry } from '@/lib/cache';
+import { SummarizeError } from '@/lib/errors';
+import { summarize, type SummarizeDeps } from '@/lib/summarize';
+import type { RepoContext, SummarizeEvent } from '@/lib/types';
+
+const ref = { owner: 'o', name: 'r' };
+const ctx: RepoContext = { ref, description: 'd', topics: [], language: null, readme: 'x', lowInfo: true };
+const summary = { problem: 'A', solution: 'B', audience: 'C' };
+
+function makeDeps(over: Partial<SummarizeDeps> = {}, chunks: string[] = ['문제: A\n', '해결: B\n', '대상: C']) {
+  const deps: SummarizeDeps = {
+    getApiKey: vi.fn(async () => 'k'),
+    getModel: vi.fn(async () => 'gemini-3.1-flash-lite' as const),
+    loadContext: vi.fn(async () => ctx),
+    stream: vi.fn(async function* () {
+      for (const c of chunks) yield c;
+    }),
+    getCached: vi.fn(async () => null),
+    setCached: vi.fn(async () => {}),
+    now: () => 1234,
+    ...over,
+  };
+  return deps;
+}
+
+async function run(deps: SummarizeDeps, signal = new AbortController().signal) {
+  const events: SummarizeEvent[] = [];
+  await summarize(ref, deps, (e) => events.push(e), signal);
+  return events;
+}
+
+describe('summarize', () => {
+  it('키 없으면 no-key만', async () => {
+    const deps = makeDeps({ getApiKey: vi.fn(async () => '') });
+    expect(await run(deps)).toEqual([{ type: 'error', kind: 'no-key' }]);
+    expect(deps.loadContext).not.toHaveBeenCalled();
+  });
+
+  it('캐시 있으면 즉시 done cached', async () => {
+    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', lowInfo: false, createdAt: 1 };
+    const deps = makeDeps({ getCached: vi.fn(async () => entry) });
+    expect(await run(deps)).toEqual([
+      { type: 'done', summary, model: 'gemini-3.1-flash-lite', lowInfo: false, cached: true },
+    ]);
+    expect(deps.stream).not.toHaveBeenCalled();
+    expect(deps.loadContext).not.toHaveBeenCalled();
+  });
+
+  it('비공개면 private 오류, Gemini 호출 없음', async () => {
+    const deps = makeDeps({
+      loadContext: vi.fn(async () => {
+        throw new SummarizeError('private');
+      }),
+    });
+    expect(await run(deps)).toEqual([{ type: 'error', kind: 'private' }]);
+    expect(deps.stream).not.toHaveBeenCalled();
+  });
+
+  it('정상 흐름: start → delta 누적 → done, 캐시 저장', async () => {
+    const deps = makeDeps();
+    expect(await run(deps)).toEqual([
+      { type: 'start', model: 'gemini-3.1-flash-lite' },
+      { type: 'delta', text: '문제: A\n' },
+      { type: 'delta', text: '문제: A\n해결: B\n' },
+      { type: 'delta', text: '문제: A\n해결: B\n대상: C' },
+      { type: 'done', summary, model: 'gemini-3.1-flash-lite', lowInfo: true, cached: false },
+    ]);
+    expect(deps.setCached).toHaveBeenCalledWith(ref, {
+      summary,
+      model: 'gemini-3.1-flash-lite',
+      lowInfo: true,
+      createdAt: 1234,
+    });
+  });
+
+  it('형식이 깨지면 unknown, 캐시 안 함', async () => {
+    const deps = makeDeps({}, ['그냥 설명']);
+    const events = await run(deps);
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'unknown' });
+    expect(deps.setCached).not.toHaveBeenCalled();
+  });
+
+  it('Gemini 오류는 그 kind와 재시도 초를 전달', async () => {
+    const deps = makeDeps({
+      stream: vi.fn(async function* () {
+        throw new SummarizeError('rate-limited', 12);
+      }),
+    });
+    expect((await run(deps)).at(-1)).toEqual({ type: 'error', kind: 'rate-limited', retryAfterSec: 12 });
+  });
+
+  it('예상 못 한 예외는 unknown', async () => {
+    const deps = makeDeps({
+      loadContext: vi.fn(async () => {
+        throw new Error('boom');
+      }),
+    });
+    expect(await run(deps)).toEqual([{ type: 'error', kind: 'unknown' }]);
+  });
+
+  it('중간에 abort되면 이벤트·캐시 없이 끝남', async () => {
+    const controller = new AbortController();
+    const deps = makeDeps({
+      stream: vi.fn(async function* () {
+        yield '문제: A\n';
+        controller.abort();
+        yield '해결: B\n';
+        yield '대상: C';
+      }),
+    });
+    const events = await run(deps, controller.signal);
+    expect(events).toEqual([
+      { type: 'start', model: 'gemini-3.1-flash-lite' },
+      { type: 'delta', text: '문제: A\n' },
+    ]);
+    expect(deps.setCached).not.toHaveBeenCalled();
+  });
+
+  it('abort로 stream이 AbortError를 던져도 조용히 끝남', async () => {
+    const controller = new AbortController();
+    const deps = makeDeps({
+      stream: vi.fn(async function* () {
+        controller.abort();
+        throw new DOMException('aborted', 'AbortError');
+      }),
+    });
+    const events = await run(deps, controller.signal);
+    expect(events).toEqual([{ type: 'start', model: 'gemini-3.1-flash-lite' }]);
+  });
+});

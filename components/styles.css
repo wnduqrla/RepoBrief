@@ -1,0 +1,117 @@
+/*
+ * GitHub Primer 변수를 그대로 쓴다. Shadow DOM 안에서도 페이지의 CSS 변수는 상속되므로
+ * GitHub의 라이트·다크 테마를 자동으로 따른다. 괄호 안 값은 변수가 없을 때의 라이트 폴백.
+ */
+:host {
+  --grs-fg: var(--fgColor-default, #1f2328);
+  --grs-fg-muted: var(--fgColor-muted, #59636e);
+  --grs-bg-muted: var(--bgColor-muted, #f6f8fa);
+  --grs-border: var(--borderColor-default, #d1d9e0);
+  --grs-border-muted: var(--borderColor-muted, #d1d9e0b3);
+  --grs-btn-bg: var(--button-default-bgColor-rest, #f6f8fa);
+  --grs-btn-bg-hover: var(--button-default-bgColor-hover, #eff2f5);
+  --grs-btn-bg-active: var(--button-default-bgColor-active, #e6eaef);
+  --grs-btn-border: var(--button-default-borderColor-rest, #d1d9e0);
+  --grs-skeleton: var(--bgColor-neutral-muted, #818b981f);
+  --grs-accent: var(--fgColor-accent, #0969da);
+  --grs-font: var(--fontStack-sansSerif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--grs-fg);
+  font-family: var(--grs-font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---- 요약 버튼: Primer 소형 버튼(Star 버튼과 동일한 규격) ---- */
+.grs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  margin: 0;
+  font-family: var(--grs-font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--grs-fg);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--grs-btn-bg);
+  border: 1px solid var(--grs-btn-border);
+  border-radius: 6px;
+  transition: background-color 80ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+.grs-btn:hover { background: var(--grs-btn-bg-hover); }
+.grs-btn[aria-expanded="true"],
+.grs-btn:active { background: var(--grs-btn-bg-active); }
+.grs-btn:focus-visible { outline: 2px solid var(--grs-accent); outline-offset: -2px; }
+.grs-btn > svg { color: var(--grs-fg-muted); flex-shrink: 0; }
+.grs-caret { display: inline-flex; margin-left: -2px; color: var(--grs-fg-muted); }
+
+/* ---- 요약 박스: Primer Box ---- */
+.grs-panel {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--grs-border);
+  border-radius: 6px;
+}
+.grs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--grs-fg-muted);
+  background: var(--grs-bg-muted);
+  border-bottom: 1px solid var(--grs-border);
+}
+.grs-item {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 12px;
+  border-top: 1px solid var(--grs-border-muted);
+}
+.grs-head + .grs-item { border-top: 0; }
+.grs-lab {
+  padding-top: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grs-fg-muted);
+}
+.grs-val { white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.grs-skel {
+  display: block;
+  height: 10px;
+  margin: 6px 0;
+  border-radius: 4px;
+  background: var(--grs-skeleton);
+  animation: grs-pulse 1.2s ease-in-out infinite;
+}
+@keyframes grs-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .grs-skel { animation: none; } }
+
+.grs-err {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--grs-fg-muted);
+}
+.grs-link {
+  padding: 0;
+  font: inherit;
+  color: var(--grs-accent);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.grs-link:hover { text-decoration: underline; }

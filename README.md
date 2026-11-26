@@ -1,4 +1,9 @@
-# RepoBrief
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/final/repobrief-horizontal-reversed.svg">
+    <img src="design/logo/final/repobrief-horizontal.svg" alt="RepoBrief" height="56">
+  </picture>
+</h1>
 
 GitHub 트렌딩과 피드에서 **요약 버튼 한 번**이면, 그 레포가 무엇인지 한국어 세 줄로 알려주는 크롬 확장이에요.
 

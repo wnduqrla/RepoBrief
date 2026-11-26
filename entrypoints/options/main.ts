@@ -1,5 +1,6 @@
 import './style.css';
 import { icon, type IconName } from '@/components/icons';
+import { logoMark } from '@/components/logo';
 import { clearCache, countCached } from '@/lib/cache';
 import { LOCALES, messages, type Locale } from '@/lib/i18n';
 import { DEFAULT_MODEL, MODELS } from '@/lib/models';
@@ -17,6 +18,11 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
   const svg = icon(el.dataset.icon as IconName, Number(el.dataset.size ?? 16));
   if (el.classList.contains('lead')) svg.classList.add('lead');
   el.replaceWith(svg);
+}
+
+// data-logo 자리에 RepoBrief 로고를 넣는다(값 = 크기 px).
+for (const el of document.querySelectorAll<HTMLElement>('[data-logo]')) {
+  el.replaceChildren(logoMark(Number(el.dataset.logo)));
 }
 
 const form = $<HTMLFormElement>('form');

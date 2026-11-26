@@ -1,0 +1,35 @@
+{
+  "brand": "RepoBrief",
+  "tagline": "GitHub 레포를 세 줄로 — Problem · Solution · Audience",
+  "brief": "GitHub 트렌딩·피드에서 버튼 한 번으로 레포를 문제·해결·대상 세 줄로 요약하는 크롬 확장. GitHub 화면에 자연스럽게 녹아들면서도, 툴바·웹스토어에서 한눈에 알아볼 수 있어야 한다.",
+  "adjectives": ["빠른", "명확한", "조용한", "GitHub다운"],
+  "criteria": "16px 툴바에서도 알아볼 것, 단색으로도 성립할 것, 개발 도구의 흔한 상징(</>, 육각형, 파란색, AI 반짝이)과 구별될 것.",
+  "industry": "software",
+  "nav": ["Features", "Install", "GitHub"],
+  "brand_color": "#1F2328",
+  "greyscale": false,
+  "designer": "RepoBrief",
+  "round": 2,
+  "concepts": [
+    {
+      "name": "Period",
+      "symbol": "../final/repobrief-symbol.svg",
+      "lockup": "../final/repobrief-horizontal.svg",
+      "symbol_on_tile": "../final/repobrief-symbol-reversed.svg",
+      "lockup_on_dark": "../final/repobrief-horizontal-reversed.svg",
+      "tile_color": "#1F2328",
+      "idea": "세 줄로 말하고 마침표 — 짧게 끝나는 요약.",
+      "rationale": [
+        "세 줄 = 문제·해결·대상, 확장의 요약 박스와 같은 구조",
+        "호박색 마침표 하나가 흔한 '텍스트 정렬' 아이콘과 구별해 주는 표시",
+        "막대·원만으로 만든 단순한 형태라 16px·단색·반전에서도 성립"
+      ]
+    }
+  ],
+  "recommendation": "Period — 서비스가 하는 일을 한눈에 보여주고, 작은 크기에서 가장 강하며, GitHub 화면 톤과 어울린다.",
+  "next_steps": [
+    "확장 아이콘(16·32·48·128) 적용",
+    "웹스토어 스크린샷·소개 이미지에 로고 반영",
+    "상표 검색(전문 검색 권장)"
+  ]
+}

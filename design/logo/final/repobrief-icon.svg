@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>RepoBrief icon</title>
+  <rect x="32" y="32" width="192" height="192" rx="43.2" fill="#1F2328"/>
+  <g transform="translate(53.12 53.12) scale(0.585)">
+    <path fill="#FFFFFF" d="M58 56.5H198A17.5 17.5 0 0 1 198 91.5H58A17.5 17.5 0 0 1 58 56.5Z M58 108.5H158A17.5 17.5 0 0 1 158 143.5H58A17.5 17.5 0 0 1 58 108.5Z M58 160.5H106A17.5 17.5 0 0 1 106 195.5H58A17.5 17.5 0 0 1 58 160.5Z"/>
+    <path fill="#F5A524" d="M147.42 178a18.58 18.58 0 1 0 37.16 0a18.58 18.58 0 1 0 -37.16 0Z"/>
+  </g>
+</svg>

@@ -1,0 +1,106 @@
+import { SummarizeError } from './errors';
+import type { GeminiRequestBody } from './prompt';
+import type { ErrorKind, ModelId } from './types';
+
+export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+interface GeminiErrorDetail {
+  '@type'?: string;
+  reason?: string;
+  retryDelay?: string;
+}
+
+async function errorFromResponse(res: Response): Promise<SummarizeError> {
+  let details: GeminiErrorDetail[] = [];
+  try {
+    const parsed = (await res.json()) as { error?: { details?: GeminiErrorDetail[] } };
+    details = parsed.error?.details ?? [];
+  } catch {
+    // 본문이 JSON이 아니면 상태 코드만으로 판단한다.
+  }
+
+  if (res.status === 429) {
+    const delay = details.find((d) => d['@type']?.endsWith('RetryInfo'))?.retryDelay;
+    const sec = delay ? Number.parseFloat(delay) : Number.NaN;
+    return new SummarizeError('rate-limited', Number.isFinite(sec) ? Math.ceil(sec) : undefined);
+  }
+  if (res.status === 401 || res.status === 403) return new SummarizeError('invalid-key');
+  if (res.status === 400 && details.some((d) => d.reason === 'API_KEY_INVALID')) {
+    return new SummarizeError('invalid-key');
+  }
+  return new SummarizeError('unknown');
+}
+
+async function request(fetchFn: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchFn(url, init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    if (e instanceof TypeError) throw new SummarizeError('network');
+    throw e;
+  }
+}
+
+function textOf(data: string): string {
+  try {
+    const chunk = JSON.parse(data) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    return (chunk.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+  } catch {
+    return '';
+  }
+}
+
+export async function* streamGenerate(
+  apiKey: string,
+  model: ModelId,
+  body: GeminiRequestBody,
+  opts: { fetchFn?: typeof fetch; signal?: AbortSignal } = {},
+): AsyncGenerator<string> {
+  const res = await request(opts.fetchFn ?? fetch, `${GEMINI_BASE}/${model}:streamGenerateContent?alt=sse`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: opts.signal,
+  });
+  if (!res.ok || !res.body) throw await errorFromResponse(res);
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) buffer += value;
+      const lines = buffer.split('\n');
+      buffer = done ? '' : lines.pop()!;
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const text = textOf(line.slice(5).trim());
+        if (text) yield text;
+      }
+      if (done) break;
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    if (e instanceof SummarizeError) throw e;
+    throw new SummarizeError('network');
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function testApiKey(
+  apiKey: string,
+  model: ModelId,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ ok: true } | { ok: false; kind: ErrorKind }> {
+  try {
+    const res = await request(fetchFn, `${GEMINI_BASE}/${model}`, {
+      method: 'GET',
+      headers: { 'x-goog-api-key': apiKey },
+    });
+    if (res.ok) return { ok: true };
+    return { ok: false, kind: (await errorFromResponse(res)).kind };
+  } catch (e) {
+    return { ok: false, kind: e instanceof SummarizeError ? e.kind : 'unknown' };
+  }
+}

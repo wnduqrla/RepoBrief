@@ -89,10 +89,7 @@ function renderModels(selected: ModelId) {
     const desc = document.createElement('div');
     desc.className = 'radio-desc';
     desc.textContent = t.models[id].description;
-    const limit = document.createElement('div');
-    limit.className = 'radio-limit';
-    limit.append(icon('clock', 12), t.models[id].limit);
-    body.append(title, desc, limit);
+    body.append(title, desc);
     row.append(input, body);
     return row;
   });

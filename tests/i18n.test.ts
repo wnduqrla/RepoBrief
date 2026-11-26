@@ -38,11 +38,12 @@ describe('i18n', () => {
     expect(messages('en').error('github-rate-limited')).toBe('GitHub rate limit reached. Try again shortly.');
   });
 
-  it('모델 카드에 무료 한도를 적는다', () => {
-    expect(messages('ko').models['gemini-3.1-flash-lite'].limit).toBe('무료 한도: 하루 약 500회 · 분당 약 10회');
-    expect(messages('ko').models['gemini-3.8-flash'].limit).toBe('무료 한도: 하루 약 20회 · 분당 약 5회');
-    expect(messages('en').models['gemini-3.1-flash-lite'].limit).toBe('Free tier: about 500 per day · 10 per minute');
-    expect(messages('en').models['gemini-3.8-flash'].limit).toBe('Free tier: about 20 per day · 5 per minute');
+  it('모델 카드에는 설명만 있고 한도 수치는 넣지 않는다(공식 수치가 없어서)', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      for (const m of Object.values(messages(locale).models)) expect(Object.keys(m)).toEqual(['description']);
+      expect(messages(locale).options).not.toHaveProperty('limitNote');
+      expect(messages(locale).options).not.toHaveProperty('checkLimits');
+    }
   });
 
   it('API 키 입력칸 안내는 특정 접두어를 가정하지 않는다', () => {

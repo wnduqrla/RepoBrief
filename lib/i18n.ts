@@ -24,7 +24,7 @@ export interface Messages {
   openOptions: string;
   retry: string;
   error(kind: ErrorKind, retryAfterSec?: number): string;
-  models: Record<ModelId, { description: string; limit: string }>;
+  models: Record<ModelId, { description: string }>;
   options: {
     appName: string;
     settings: string;
@@ -46,8 +46,6 @@ export interface Messages {
     getKey: string;
     modelSection: string;
     recommended: string;
-    limitNote: string;
-    checkLimits: string;
     languageSection: string;
     languageCaption: string;
     save: string;
@@ -95,11 +93,9 @@ const ko: Messages = {
   models: {
     'gemini-3.1-flash-lite': {
       description: '가장 빠르고 무료 한도가 넉넉해요. 목록을 훑으며 판단할 때 좋아요.',
-      limit: '무료 한도: 하루 약 500회 · 분당 약 10회',
     },
     'gemini-3.8-flash': {
       description: '조금 더 꼼꼼하게 요약하지만 느리고 무료 한도가 적어요.',
-      limit: '무료 한도: 하루 약 20회 · 분당 약 5회',
     },
   },
   options: {
@@ -123,8 +119,6 @@ const ko: Messages = {
     getKey: 'Google AI Studio에서 무료로 발급받기',
     modelSection: '모델',
     recommended: '추천',
-    limitNote: '무료 한도는 Google 프로젝트마다 다르고 바뀔 수 있어요. 요약 1번에 요청 1회를 써요.',
-    checkLimits: '내 한도 확인하기',
     languageSection: '언어',
     languageCaption: '설정 화면, 요약 버튼, 요약 결과에 모두 적용돼요.',
     save: '연결 테스트 후 저장',
@@ -173,11 +167,9 @@ const en: Messages = {
   models: {
     'gemini-3.1-flash-lite': {
       description: 'Fastest, with the most generous free limit. Great for skimming lists.',
-      limit: 'Free tier: about 500 per day · 10 per minute',
     },
     'gemini-3.8-flash': {
       description: 'A bit more thorough, but slower with a smaller free limit.',
-      limit: 'Free tier: about 20 per day · 5 per minute',
     },
   },
   options: {
@@ -201,8 +193,6 @@ const en: Messages = {
     getKey: 'Get a free key from Google AI Studio',
     modelSection: 'Model',
     recommended: 'Recommended',
-    limitNote: 'Free limits vary by Google project and may change. Each summary uses one request.',
-    checkLimits: 'Check my limits',
     languageSection: 'Language',
     languageCaption: 'Applies to this page, the summary button, and summaries.',
     save: 'Test connection & save',

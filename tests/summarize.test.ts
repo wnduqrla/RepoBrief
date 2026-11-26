@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CacheEntry } from '@/lib/cache';
 import { SummarizeError } from '@/lib/errors';
+import { SYSTEM_INSTRUCTIONS, type GeminiRequestBody } from '@/lib/prompt';
 import { prefetchIfNeeded, summarize, SUMMARIZE_TIMEOUT_MS, type SummarizeDeps } from '@/lib/summarize';
 import type { RepoContext, SummarizeEvent } from '@/lib/types';
 
@@ -12,6 +13,7 @@ function makeDeps(over: Partial<SummarizeDeps> = {}, chunks: string[] = ['문제
   const deps: SummarizeDeps = {
     getApiKey: vi.fn(async () => 'k'),
     getModel: vi.fn(async () => 'gemini-3.1-flash-lite' as const),
+    getLocale: vi.fn(async () => 'ko' as const),
     loadContext: vi.fn(async () => ctx),
     stream: vi.fn(async function* () {
       for (const c of chunks) yield c;
@@ -38,7 +40,7 @@ describe('summarize', () => {
   });
 
   it('캐시 있으면 즉시 done cached', async () => {
-    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', lowInfo: false, createdAt: 1 };
+    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', locale: 'ko', lowInfo: false, createdAt: 1 };
     const deps = makeDeps({ getCached: vi.fn(async () => entry) });
     expect(await run(deps)).toEqual([
       { type: 'done', summary, model: 'gemini-3.1-flash-lite', lowInfo: false, cached: true },
@@ -69,9 +71,11 @@ describe('summarize', () => {
     expect(deps.setCached).toHaveBeenCalledWith(ref, {
       summary,
       model: 'gemini-3.1-flash-lite',
+      locale: 'ko',
       lowInfo: true,
       createdAt: 1234,
     });
+    expect(deps.getCached).toHaveBeenCalledWith(ref, 'gemini-3.1-flash-lite', 'ko');
   });
 
   it('형식이 깨지면 unknown, 캐시 안 함', async () => {
@@ -130,6 +134,17 @@ describe('summarize', () => {
   });
 });
 
+describe('summarize 언어', () => {
+  it('설정 언어로 요약을 요청하고 그 언어로 캐시한다', async () => {
+    const deps = makeDeps({ getLocale: vi.fn(async () => 'en' as const) }, ['Problem: A\n', 'Solution: B\n', 'Audience: C']);
+    const events = await run(deps);
+    const body = (deps.stream as ReturnType<typeof vi.fn>).mock.calls[0]![2] as GeminiRequestBody;
+    expect(body.systemInstruction.parts[0]!.text).toBe(SYSTEM_INSTRUCTIONS.en);
+    expect(events.at(-1)).toMatchObject({ type: 'done', summary: { problem: 'A', solution: 'B', audience: 'C' } });
+    expect(deps.setCached).toHaveBeenCalledWith(ref, expect.objectContaining({ locale: 'en' }));
+  });
+});
+
 describe('summarize 시간 제한', () => {
   afterEach(() => vi.useRealTimers());
 
@@ -154,7 +169,7 @@ describe('summarize 시간 제한', () => {
 describe('prefetchIfNeeded', () => {
   it('캐시에 있으면 미리 받지 않는다', async () => {
     const prefetch = vi.fn();
-    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', lowInfo: false, createdAt: 1 };
+    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', locale: 'ko', lowInfo: false, createdAt: 1 };
     await prefetchIfNeeded(ref, makeDeps({ getCached: vi.fn(async () => entry) }), prefetch);
     expect(prefetch).not.toHaveBeenCalled();
   });

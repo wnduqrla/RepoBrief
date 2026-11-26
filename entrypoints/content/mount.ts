@@ -6,7 +6,8 @@ import { createSummaryPanel } from '@/components/summary-panel';
 import type { RepoTarget } from '@/lib/github-dom';
 import { DEFAULT_MODEL } from '@/lib/models';
 import { UI_TAGS } from '@/lib/selectors';
-import { modelItem } from '@/lib/settings';
+import type { Locale } from '@/lib/i18n';
+import { getLocale, languageItem, modelItem } from '@/lib/settings';
 import { SUMMARIZE_PORT, type BgMessage, type ModelId } from '@/lib/types';
 import { createSummaryController, type PortLike } from './controller';
 
@@ -18,17 +19,26 @@ function send(msg: BgMessage) {
 
 // 스켈레톤 머리줄에 쓸 현재 모델. 설정이 바뀌면 따라간다(키는 읽지 않는다).
 let currentModel: ModelId = DEFAULT_MODEL;
-void modelItem.getValue().then((m) => (currentModel = m));
 modelItem.watch((m) => (currentModel = m));
+
+// 버튼·박스 문구 언어. 설정에서 바꾸면 이후 렌더부터 따라간다(버튼 라벨은 새로고침 후 반영).
+let currentLocale: Locale = 'en';
+languageItem.watch(() => void getLocale().then((l) => (currentLocale = l)));
+
+/** 첫 스캔 전에 모델·언어를 읽어 둔다. 그래야 처음 붙는 버튼부터 올바른 언어로 나온다. */
+export const settingsReady: Promise<void> = Promise.all([modelItem.getValue(), getLocale()]).then(([m, l]) => {
+  currentModel = m;
+  currentLocale = l;
+});
 
 /**
  * 레포 항목 하나에 요약 버튼(Star 왼쪽)과 요약 박스(항목 맨 아래)를 붙인다.
  * WXT가 Shadow 호스트에 `all: initial !important`를 걸기 때문에, 표시·간격·폭은 모두 Shadow 안의 CSS로 처리한다.
  */
 export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): Promise<void> {
-  const panel = createSummaryPanel(target.kind);
+  const panel = createSummaryPanel(target.kind, () => currentLocale);
   let toggle = () => {};
-  const button = createSummaryButton(() => toggle());
+  const button = createSummaryButton(() => toggle(), currentLocale);
 
   const controller = createSummaryController({
     ref: target.ref,

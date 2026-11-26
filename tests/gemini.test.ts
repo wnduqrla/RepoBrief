@@ -5,6 +5,7 @@ import { buildRequestBody } from '@/lib/prompt';
 const body = buildRequestBody(
   { ref: { owner: 'o', name: 'r' }, description: '', topics: [], language: null, readme: '', lowInfo: true },
   'gemini-3.1-flash-lite',
+  'ko',
 );
 
 const sse = (...chunks: string[]) =>

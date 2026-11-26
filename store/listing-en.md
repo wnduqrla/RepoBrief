@@ -1,0 +1,42 @@
+# Chrome Web Store listing (English)
+
+## Name
+Repo 3-Line Summary *(working name — same as `public/_locales/en/messages.json`)*
+
+## Summary (≤132 characters)
+Summarize GitHub repos on Trending and your feed in three lines—problem, solution, audience—with your own Gemini API key.
+
+## Description
+GitHub Trending and your feed are full of interesting repositories, but you often have to read a long README before you know whether one is for you.
+
+Repo 3-Line Summary adds a "Summarize" button next to each repository's Star button. One click gives you three lines:
+- Problem: what pain point the project starts from
+- Solution: how it solves it
+- Audience: who needs it
+
+Features
+- Looks and feels like a native GitHub feature (light and dark themes)
+- Summarize only the repos you care about, so your free API quota lasts
+- Results stream in as they're generated
+- Summaries are cached for 7 days and reopen instantly
+- English and Korean (switch in settings; summaries follow the language you choose)
+- No server: your key stays in your browser
+
+How to use
+1. Paste a free Gemini API key from Google AI Studio into the settings page that opens after install.
+2. On github.com/trending or your feed, click "Summarize" next to Star.
+
+## Category
+Developer Tools
+
+## Permission justifications
+- `storage`: saves your Gemini API key, model and language settings, and summaries (7 days) in your browser.
+- `https://api.github.com/*`: fetches the description and README of the public repository you summarize.
+- `https://generativelanguage.googleapis.com/*`: sends the summary request to the Google Gemini API with your key.
+- Content script on `https://github.com/*`: shows the Summarize button and summary box on Trending and the feed.
+
+## Single purpose
+Summarizes GitHub repositories in three lines (problem, solution, audience) inside GitHub pages.
+
+## Privacy policy URL
+Same page as the Korean listing (it includes an English section).

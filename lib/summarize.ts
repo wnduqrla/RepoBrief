@@ -1,5 +1,6 @@
 import type { CacheEntry } from './cache';
 import { SummarizeError } from './errors';
+import type { Locale } from './i18n';
 import { buildRequestBody, type GeminiRequestBody } from './prompt';
 import { isCompleteSummary, parseSections } from './sections';
 import type { ModelId, RepoContext, RepoRef, SummarizeEvent } from './types';
@@ -10,9 +11,10 @@ export const SUMMARIZE_TIMEOUT_MS = 30_000;
 export interface SummarizeDeps {
   getApiKey(): Promise<string>;
   getModel(): Promise<ModelId>;
+  getLocale(): Promise<Locale>;
   loadContext(ref: RepoRef): Promise<RepoContext>;
   stream(apiKey: string, model: ModelId, body: GeminiRequestBody, signal: AbortSignal): AsyncIterable<string>;
-  getCached(ref: RepoRef, model: ModelId): Promise<CacheEntry | null>;
+  getCached(ref: RepoRef, model: ModelId, locale: Locale): Promise<CacheEntry | null>;
   setCached(ref: RepoRef, entry: CacheEntry): Promise<void>;
   now(): number;
 }
@@ -48,7 +50,8 @@ export async function summarize(
     if (!apiKey) return send({ type: 'error', kind: 'no-key' });
 
     const model = await deps.getModel();
-    const cached = await deps.getCached(ref, model);
+    const locale = await deps.getLocale();
+    const cached = await deps.getCached(ref, model, locale);
     if (cached) {
       return send({ type: 'done', summary: cached.summary, model, lowInfo: cached.lowInfo, cached: true });
     }
@@ -58,7 +61,7 @@ export async function summarize(
     send({ type: 'start', model });
 
     let text = '';
-    for await (const chunk of deps.stream(apiKey, model, buildRequestBody(ctx, model), inner.signal)) {
+    for await (const chunk of deps.stream(apiKey, model, buildRequestBody(ctx, model, locale), inner.signal)) {
       if (stopped()) throw new DOMException('stopped', 'AbortError');
       text += chunk;
       send({ type: 'delta', text });
@@ -68,7 +71,7 @@ export async function summarize(
     const parsed = parseSections(text);
     if (!isCompleteSummary(parsed)) return send({ type: 'error', kind: 'unknown' });
 
-    await deps.setCached(ref, { summary: parsed, model, lowInfo: ctx.lowInfo, createdAt: deps.now() });
+    await deps.setCached(ref, { summary: parsed, model, locale, lowInfo: ctx.lowInfo, createdAt: deps.now() });
     send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
   } catch (e) {
     if (signal.aborted) return;
@@ -91,10 +94,10 @@ export async function summarize(
 /** 마우스를 올렸을 때 README를 미리 받는다. 키가 없거나 이미 캐시에 있으면 GitHub 요청을 아낀다. */
 export async function prefetchIfNeeded(
   ref: RepoRef,
-  deps: Pick<SummarizeDeps, 'getApiKey' | 'getModel' | 'getCached'>,
+  deps: Pick<SummarizeDeps, 'getApiKey' | 'getModel' | 'getLocale' | 'getCached'>,
   prefetch: (ref: RepoRef) => void,
 ): Promise<void> {
   if (!(await deps.getApiKey())) return;
-  if (await deps.getCached(ref, await deps.getModel())) return;
+  if (await deps.getCached(ref, await deps.getModel(), await deps.getLocale())) return;
   prefetch(ref);
 }

@@ -1,10 +1,14 @@
 import './style.css';
 import { icon, type IconName } from '@/components/icons';
 import { clearCache, countCached } from '@/lib/cache';
+import { LOCALES, messages, type Locale } from '@/lib/i18n';
 import { DEFAULT_MODEL, MODELS } from '@/lib/models';
-import { apiKeyItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, getLocale, languageItem, modelItem } from '@/lib/settings';
 import type { ModelId } from '@/lib/types';
 import { saveSettings } from './form';
+
+type OptionsText = ReturnType<typeof messages>['options'];
+type TextKey = { [K in keyof OptionsText]: OptionsText[K] extends string ? K : never }[keyof OptionsText];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -19,20 +23,52 @@ const form = $<HTMLFormElement>('form');
 const keyInput = $<HTMLInputElement>('apiKey');
 const keyWrap = $('keyWrap');
 const saveBtn = $<HTMLButtonElement>('save');
+const languageSelect = $<HTMLSelectElement>('language');
+const toggleKey = $<HTMLButtonElement>('toggleKey');
+
+let locale: Locale = 'ko';
+let connected = false;
+let saving = false;
+let lastResult: { ok: true } | { ok: false; message: string } | null = null;
 
 $('version').textContent = `v${browser.runtime.getManifest().version}`;
 
-function renderStatus(connected: boolean) {
+for (const { id, label } of LOCALES) languageSelect.append(new Option(label, id));
+
+/** 현재 언어로 화면의 모든 문구를 다시 채운다. */
+function renderText() {
+  const m = messages(locale).options;
+  document.documentElement.lang = locale;
+  document.title = `${m.appName} · ${m.settings}`;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    el.textContent = m[el.dataset.i18n as TextKey];
+  }
+  for (const el of document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]')) {
+    el.placeholder = m[el.dataset.i18nPlaceholder as TextKey];
+  }
+  const keyLabel = keyInput.type === 'text' ? m.hideKey : m.showKey;
+  toggleKey.setAttribute('aria-label', keyLabel);
+  toggleKey.title = keyLabel;
+  languageSelect.value = locale;
+  renderStatus();
+  renderModels(selectedModel());
+  renderSaveButton();
+  showResult(lastResult);
+  void refreshCacheCount();
+}
+
+function renderStatus() {
+  const m = messages(locale).options;
   const label = document.createElement('span');
   label.className = connected ? 'Label Label--success' : 'Label';
   if (connected) label.append(icon('checkCircle', 12));
-  label.append(connected ? '연결됨' : '연결 안 됨');
+  label.append(connected ? m.connected : m.notConnected);
   $('statusLabel').replaceChildren(label);
 }
 
 function renderModels(selected: ModelId) {
+  const t = messages(locale);
   const rows = (Object.keys(MODELS) as ModelId[]).map((id) => {
-    const m = MODELS[id];
     const row = document.createElement('label');
     row.className = 'radio-row';
     const input = document.createElement('input');
@@ -43,17 +79,20 @@ function renderModels(selected: ModelId) {
     const body = document.createElement('div');
     const title = document.createElement('div');
     title.className = 'radio-title';
-    title.append(m.label);
-    if (m.recommended) {
+    title.append(MODELS[id].label);
+    if (MODELS[id].recommended) {
       const badge = document.createElement('span');
       badge.className = 'Label Label--accent';
-      badge.textContent = '추천';
+      badge.textContent = t.options.recommended;
       title.append(badge);
     }
     const desc = document.createElement('div');
     desc.className = 'radio-desc';
-    desc.textContent = m.description;
-    body.append(title, desc);
+    desc.textContent = t.models[id].description;
+    const limit = document.createElement('div');
+    limit.className = 'radio-limit';
+    limit.append(icon('clock', 12), t.models[id].limit);
+    body.append(title, desc, limit);
     row.append(input, body);
     return row;
   });
@@ -64,62 +103,70 @@ function selectedModel(): ModelId {
   return (form.querySelector<HTMLInputElement>('input[name="model"]:checked')?.value as ModelId) ?? DEFAULT_MODEL;
 }
 
-function showResult(result: { ok: true } | { ok: false; message: string } | null) {
-  // 키를 비워 둔 경우는 확인을 시도하지 않았으므로 배너 없이 입력칸 아래 안내만 보여준다.
-  const tested = keyInput.value.trim() !== '';
-  $('flashOk').hidden = !(result?.ok);
-  $('flashErr').hidden = !(result && !result.ok && tested);
-  keyWrap.classList.toggle('invalid', Boolean(result && !result.ok));
-  $('keyErr').hidden = !(result && !result.ok);
-  $('keyCaption').hidden = Boolean(result && !result.ok);
-  if (result && !result.ok) {
-    $('flashErrMsg').textContent = '키가 올바른지, 앞뒤에 공백이 없는지 확인해 주세요.';
-    $('keyErrMsg').textContent = result.message;
-  }
-}
-
-async function refreshCacheCount() {
-  $('cacheCount').textContent = `요약한 레포 ${await countCached()}개`;
-}
-
-function setSaving(saving: boolean) {
+function renderSaveButton() {
+  const m = messages(locale).options;
   saveBtn.disabled = saving;
   if (saving) {
     const spin = document.createElement('span');
     spin.className = 'spin';
-    saveBtn.replaceChildren(spin, '확인하는 중…');
+    saveBtn.replaceChildren(spin, m.saving);
   } else {
-    saveBtn.replaceChildren('연결 테스트 후 저장');
+    saveBtn.replaceChildren(m.save);
   }
+}
+
+function showResult(result: typeof lastResult) {
+  lastResult = result;
+  // 키를 비워 둔 경우는 확인을 시도하지 않았으므로 배너 없이 입력칸 아래 안내만 보여준다.
+  const tested = keyInput.value.trim() !== '';
+  const failed = Boolean(result && !result.ok);
+  $('flashOk').hidden = !result?.ok;
+  $('flashErr').hidden = !(failed && tested);
+  keyWrap.classList.toggle('invalid', failed);
+  $('keyErr').hidden = !failed;
+  $('keyCaption').hidden = failed;
+  if (result && !result.ok) $('keyErrMsg').textContent = result.message;
+}
+
+async function refreshCacheCount() {
+  $('cacheCount').textContent = messages(locale).options.cacheCount(await countCached());
 }
 
 void (async () => {
   const [key, model] = await Promise.all([apiKeyItem.getValue(), modelItem.getValue()]);
+  locale = await getLocale();
   keyInput.value = key;
-  renderStatus(Boolean(key));
+  connected = Boolean(key);
   renderModels(model);
-  await refreshCacheCount();
+  renderText();
 })();
 
-$('toggleKey').addEventListener('click', (e) => {
-  const showing = keyInput.type === 'text';
-  keyInput.type = showing ? 'password' : 'text';
-  const label = showing ? '키 보기' : '키 숨기기';
-  const btn = e.currentTarget as HTMLButtonElement;
-  btn.setAttribute('aria-label', label);
-  btn.title = label;
+toggleKey.addEventListener('click', () => {
+  keyInput.type = keyInput.type === 'text' ? 'password' : 'text';
+  renderText();
 });
 
 keyInput.addEventListener('input', () => showResult(null));
 
+languageSelect.addEventListener('change', async () => {
+  locale = languageSelect.value as Locale;
+  await languageItem.setValue(locale);
+  renderText();
+});
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   showResult(null);
-  setSaving(true);
-  const result = await saveSettings({ apiKey: keyInput.value, model: selectedModel() });
-  setSaving(false);
+  saving = true;
+  renderSaveButton();
+  const result = await saveSettings({ apiKey: keyInput.value, model: selectedModel() }, { locale });
+  saving = false;
+  renderSaveButton();
+  if (result.ok) {
+    connected = true;
+    renderStatus();
+  }
   showResult(result);
-  if (result.ok) renderStatus(true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 

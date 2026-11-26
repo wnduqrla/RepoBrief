@@ -72,8 +72,8 @@
 }
 .grs-item {
   display: grid;
-  grid-template-columns: 40px 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(40px, max-content) 1fr;
+  gap: 12px;
   align-items: start;
   padding: 8px 12px;
   border-top: 1px solid var(--grs-border-muted);

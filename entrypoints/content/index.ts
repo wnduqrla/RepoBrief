@@ -1,6 +1,6 @@
 import '@/components/styles.css';
 import { isSupportedPage } from '@/lib/github-dom';
-import { mountOne } from './mount';
+import { mountOne, settingsReady } from './mount';
 import { mountAll } from './mount-all';
 
 export default defineContentScript({
@@ -8,7 +8,8 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   runAt: 'document_idle',
 
-  main(ctx) {
+  async main(ctx) {
+    await settingsReady;
     const scan = () => {
       if (!isSupportedPage(location.pathname)) return;
       mountAll(document, location.pathname, (target) => {

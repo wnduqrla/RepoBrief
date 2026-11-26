@@ -1,7 +1,14 @@
 import type { Summary } from './types';
 
-const LABEL = /^\s*(?:(?:[-*•]|\d+[.)]|#{1,6})\s*)?(?:\*\*)?(문제|해결|대상)(?:\*\*)?[ \t]*[:：][ \t]*/gm;
-const KEY: Record<string, keyof Summary> = { 문제: 'problem', 해결: 'solution', 대상: 'audience' };
+const LABEL = /^\s*(?:(?:[-*•]|\d+[.)]|#{1,6})\s*)?(?:\*\*)?(문제|해결|대상|problem|solution|audience)(?:\*\*)?[ \t]*[:：][ \t]*/gim;
+const KEY: Record<string, keyof Summary> = {
+  문제: 'problem',
+  해결: 'solution',
+  대상: 'audience',
+  problem: 'problem',
+  solution: 'solution',
+  audience: 'audience',
+};
 
 export function parseSections(text: string): Partial<Summary> {
   const marks = [...text.matchAll(LABEL)];
@@ -10,7 +17,7 @@ export function parseSections(text: string): Partial<Summary> {
     const start = m.index! + m[0].length;
     const end = i + 1 < marks.length ? marks[i + 1]!.index! : text.length;
     const value = text.slice(start, end).replace(/\*\*/g, '').trim();
-    out[KEY[m[1]!]!] = value;
+    out[KEY[m[1]!.toLowerCase()]!] = value;
   });
   return out;
 }

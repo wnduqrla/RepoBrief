@@ -47,4 +47,12 @@ describe('saveSettings', () => {
     expect(await apiKeyItem.getValue()).toBe('k');
     expect(await modelItem.getValue()).toBe('gemini-3.8-flash');
   });
+
+  it('영어 문구', async () => {
+    const test = vi.fn(async () => ({ ok: false as const, kind: 'invalid-key' as const }));
+    expect(await saveSettings({ apiKey: 'bad', model: 'gemini-3.1-flash-lite' }, { test, locale: 'en' })).toEqual({
+      ok: false,
+      message: 'This key is invalid. Please check it.',
+    });
+  });
 });

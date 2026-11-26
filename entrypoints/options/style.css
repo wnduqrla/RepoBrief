@@ -118,3 +118,16 @@ form > .subhead:first-child { margin-top: 0; }
 .box-title { font-weight: 600; }
 
 .foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border-muted); font-size: 12px; color: var(--fg-muted); display: flex; gap: 8px; align-items: flex-start; }
+
+/* 모델 카드 한도 줄, 한도 안내 */
+.radio-limit { color: var(--fg-muted); font-size: 12px; margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+.limit-note { max-width: 520px; flex-wrap: wrap; }
+.limit-note a { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 언어 선택: Primer select */
+.select {
+  height: 32px; min-width: 200px; padding: 0 32px 0 12px; font: 14px var(--font); color: var(--fg);
+  background: var(--input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='%2359636e'%3E%3Cpath d='m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z'/%3E%3C/svg%3E") no-repeat right 8px center;
+  border: 1px solid var(--border); border-radius: 6px; appearance: none; cursor: pointer;
+}
+.select:focus { border-color: var(--focus); outline: 1px solid var(--focus); }

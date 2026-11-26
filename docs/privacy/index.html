@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>레포 3줄 요약 · 개인정보 처리방침</title>
+<title>레포 3줄 요약 · 개인정보 처리방침 / Privacy Policy</title>
 <style>
   :root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #fff; --border: #d1d9e0; --accent: #0969da; }
   @media (prefers-color-scheme: dark) { :root { --fg: #f0f6fc; --muted: #9198a1; --bg: #0d1117; --border: #3d444d; --accent: #4493f8; } }
@@ -43,6 +43,33 @@
 
   <h2>문의</h2>
   <p>이 프로젝트 GitHub 저장소의 Issues로 문의해 주세요.</p>
+
+  <hr style="border:0;border-top:1px solid var(--border);margin:48px 0 0">
+  <h1 id="en" style="margin-top:32px">Privacy Policy</h1>
+  <p class="muted">Repo 3-Line Summary Chrome extension · Effective 2026-11-26</p>
+
+  <h2>What we collect</h2>
+  <p>This extension does not collect personal information. There is no developer-run server, analytics, or logging.</p>
+
+  <h2>What is stored in your browser</h2>
+  <ul>
+    <li><strong>Gemini API key</strong>: stored in <code>chrome.storage.local</code>, never synced to other devices, and used only for Google Gemini API requests.</li>
+    <li><strong>Model and language settings</strong> and <strong>summaries</strong>: summaries are kept for up to 7 days so the same repository isn't summarized again. You can clear them on the settings page.</li>
+  </ul>
+
+  <h2>What is sent</h2>
+  <p>Requests are sent only for <strong>public repositories</strong> whose Summarize button you click or briefly hover. On hover, only the README is prefetched from GitHub; Gemini is called only when you click.</p>
+  <ul>
+    <li><code>api.github.com</code>: the repository description, topics, primary language, and README.</li>
+    <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): creates the summary from the information above. Your API key is sent in the request header.</li>
+  </ul>
+  <p>Nothing is sent to Gemini for private or inaccessible repositories.</p>
+
+  <h2>Gemini free tier</h2>
+  <p>On the Gemini API free tier, what you send (such as public READMEs) may be used to improve Google products. See Google's Gemini API terms for details.</p>
+
+  <h2>Contact</h2>
+  <p>Please open an issue in this project's GitHub repository.</p>
 </main>
 </body>
 </html>

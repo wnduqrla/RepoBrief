@@ -1,3 +1,4 @@
+import { messages, type Locale } from '@/lib/i18n';
 import { MODELS } from '@/lib/models';
 import type { ErrorKind, ModelId, Summary } from '@/lib/types';
 import { icon } from './icons';
@@ -8,30 +9,14 @@ export type PanelState =
   | { status: 'done'; model: ModelId; summary: Summary; lowInfo: boolean }
   | { status: 'error'; kind: ErrorKind; retryAfterSec?: number; onRetry(): void; onOpenOptions(): void };
 
-const ROWS: { key: keyof Summary; label: string; skeleton: string }[] = [
-  { key: 'problem', label: '문제', skeleton: '88%' },
-  { key: 'solution', label: '해결', skeleton: '72%' },
-  { key: 'audience', label: '대상', skeleton: '60%' },
+const ROWS: { key: keyof Summary; skeleton: string }[] = [
+  { key: 'problem', skeleton: '88%' },
+  { key: 'solution', skeleton: '72%' },
+  { key: 'audience', skeleton: '60%' },
 ];
 
-export function errorMessage(kind: ErrorKind, retryAfterSec?: number): string {
-  const retry = retryAfterSec !== undefined ? ` ${retryAfterSec}초 뒤에 다시 시도해 주세요.` : '';
-  switch (kind) {
-    case 'no-key':
-      return 'Gemini API 키를 먼저 설정해 주세요.';
-    case 'invalid-key':
-      return 'API 키가 올바르지 않아요. 설정에서 다시 확인해 주세요.';
-    case 'rate-limited':
-      return `오늘 무료 한도를 다 썼거나 잠시 너무 많이 요청했어요.${retry}`;
-    case 'github-rate-limited':
-      return `GitHub 요청 한도에 걸렸어요.${retry || ' 잠시 후 다시 시도해 주세요.'}`;
-    case 'private':
-      return '비공개 레포는 지원하지 않아요.';
-    case 'network':
-      return '네트워크 오류가 발생했어요.';
-    case 'unknown':
-      return '요약 중 문제가 생겼어요.';
-  }
+export function errorMessage(kind: ErrorKind, retryAfterSec?: number, locale: Locale = 'ko'): string {
+  return messages(locale).error(kind, retryAfterSec);
 }
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, part?: string): HTMLElementTagNameMap[K] {
@@ -54,7 +39,10 @@ function link(text: string, action: string, onClick: () => void): HTMLButtonElem
   return a;
 }
 
-export function createSummaryPanel(kind: 'trending' | 'feed' = 'feed'): {
+export function createSummaryPanel(
+  kind: 'trending' | 'feed' = 'feed',
+  getLocale: () => Locale = () => 'ko',
+): {
   el: HTMLElement;
   render(state: PanelState): void;
   setVisible(visible: boolean): void;
@@ -65,15 +53,16 @@ export function createSummaryPanel(kind: 'trending' | 'feed' = 'feed'): {
   el.hidden = true;
 
   function render(state: PanelState) {
+    const m = messages(getLocale());
     if (state.status === 'error') {
       const row = h('div', 'grs-err');
       const msg = h('span', '');
-      msg.textContent = errorMessage(state.kind, state.retryAfterSec);
+      msg.textContent = m.error(state.kind, state.retryAfterSec);
       row.append(msg);
       if (state.kind === 'no-key' || state.kind === 'invalid-key') {
-        row.append(link('설정 열기', 'options', state.onOpenOptions));
+        row.append(link(m.openOptions, 'options', state.onOpenOptions));
       } else if (state.kind !== 'private') {
-        row.append(link('다시 시도', 'retry', state.onRetry));
+        row.append(link(m.retry, 'retry', state.onRetry));
       }
       el.replaceChildren(row);
       return;
@@ -81,16 +70,16 @@ export function createSummaryPanel(kind: 'trending' | 'feed' = 'feed'): {
 
     const head = h('div', 'grs-head', 'header');
     const title = h('span', '');
-    title.textContent = MODELS[state.model].label + (state.status === 'done' && state.lowInfo ? ' · 정보 부족' : '');
+    title.textContent = MODELS[state.model].label + (state.status === 'done' && state.lowInfo ? ` · ${m.lowInfo}` : '');
     head.append(icon('spark'), title);
 
     const values: Partial<Summary> =
       state.status === 'done' ? state.summary : state.status === 'streaming' ? state.partial : {};
 
-    const rows = ROWS.map(({ key, label, skeleton }) => {
+    const rows = ROWS.map(({ key, skeleton }) => {
       const item = h('div', 'grs-item');
       const lab = h('span', 'grs-lab', 'label');
-      lab.textContent = label;
+      lab.textContent = m.labels[key];
       const text = values[key];
       let val: HTMLElement;
       if (text) {

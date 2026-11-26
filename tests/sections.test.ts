@@ -39,3 +39,9 @@ describe('parseSections: 목록·제목 접두어', () => {
     expect(parseSections('### 문제: A\n## 해결: B\n2) 대상: C')).toEqual({ problem: 'A', solution: 'B', audience: 'C' });
   });
 });
+
+describe('parseSections: 영어 라벨', () => {
+  it('Problem/Solution/Audience (대소문자 무시)', () => {
+    expect(parseSections('Problem: A\n**Solution**: B\n- audience: C')).toEqual({ problem: 'A', solution: 'B', audience: 'C' });
+  });
+});

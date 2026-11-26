@@ -139,3 +139,19 @@ describe('onHoverIntent', () => {
     vi.useRealTimers();
   });
 });
+
+describe('영어 표시', () => {
+  it('버튼은 Summarize', () => {
+    expect(createSummaryButton(() => {}, 'en').el.textContent).toContain('Summarize');
+  });
+
+  it('박스 라벨·정보 부족·오류가 영어', () => {
+    const p = createSummaryPanel('feed', () => 'en');
+    p.render({ status: 'done', model: 'gemini-3.1-flash-lite', summary: { problem: 'P', solution: 'S', audience: 'A' }, lowInfo: true });
+    expect([...p.el.querySelectorAll('[data-part="label"]')].map((n) => n.textContent)).toEqual(['Problem', 'Solution', 'Audience']);
+    expect(p.el.querySelector('[data-part="header"]')!.textContent!.trim()).toBe('Gemini 3.1 Flash-Lite · Limited info');
+    p.render({ status: 'error', kind: 'no-key', onRetry: () => {}, onOpenOptions: () => {} });
+    expect(p.el.textContent).toContain('Set your Gemini API key first.');
+    expect(p.el.textContent).toContain('Open settings');
+  });
+});

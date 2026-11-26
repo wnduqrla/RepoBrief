@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { apiKeyItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, getLocale, languageItem, modelItem } from '@/lib/settings';
 
 describe('settings', () => {
   beforeEach(() => fakeBrowser.reset());
@@ -13,5 +13,16 @@ describe('settings', () => {
     await apiKeyItem.setValue('k');
     expect(await fakeBrowser.storage.local.get('geminiApiKey')).toEqual({ geminiApiKey: 'k' });
     expect(await fakeBrowser.storage.sync.get(null)).toEqual({});
+  });
+
+  it('언어를 정하지 않았으면 브라우저 언어를 따른다', async () => {
+    expect(await languageItem.getValue()).toBeNull();
+    expect(await getLocale('ko-KR')).toBe('ko');
+    expect(await getLocale('en-GB')).toBe('en');
+  });
+
+  it('정한 언어가 있으면 그것을 쓴다', async () => {
+    await languageItem.setValue('en');
+    expect(await getLocale('ko-KR')).toBe('en');
   });
 });

@@ -1,4 +1,5 @@
 import { storage } from 'wxt/utils/storage';
+import type { Locale } from './i18n';
 import type { ModelId, RepoRef, Summary } from './types';
 
 export const CACHE_TTL_MS = 604_800_000;
@@ -7,6 +8,8 @@ export const CACHE_MAX_ENTRIES = 500;
 export interface CacheEntry {
   summary: Summary;
   model: ModelId;
+  /** 요약 출력 언어. 언어가 바뀌면 다시 요약한다. */
+  locale: Locale;
   lowInfo: boolean;
   createdAt: number;
 }
@@ -22,11 +25,12 @@ export function cacheKey(ref: RepoRef): string {
 export async function getCached(
   ref: RepoRef,
   model: ModelId,
+  locale: Locale,
   now: number = Date.now(),
 ): Promise<CacheEntry | null> {
   const entry = (await cacheItem.getValue())[cacheKey(ref)];
   if (!entry) return null;
-  if (entry.model !== model) return null;
+  if (entry.model !== model || entry.locale !== locale) return null;
   if (now - entry.createdAt > CACHE_TTL_MS) return null;
   return entry;
 }

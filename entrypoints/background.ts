@@ -1,7 +1,7 @@
 import { getCached, setCached } from '@/lib/cache';
 import { streamGenerate } from '@/lib/gemini';
 import { createRepoContextLoader } from '@/lib/readme';
-import { apiKeyItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, getLocale, modelItem } from '@/lib/settings';
 import { prefetchIfNeeded, summarize, type SummarizeDeps } from '@/lib/summarize';
 import { SUMMARIZE_PORT, type BgMessage, type SummarizeRequest } from '@/lib/types';
 
@@ -11,9 +11,10 @@ export default defineBackground(() => {
   const deps: SummarizeDeps = {
     getApiKey: () => apiKeyItem.getValue(),
     getModel: () => modelItem.getValue(),
+    getLocale: () => getLocale(),
     loadContext: (ref) => loader.load(ref),
     stream: (apiKey, model, body, signal) => streamGenerate(apiKey, model, body, { signal }),
-    getCached: (ref, model) => getCached(ref, model),
+    getCached: (ref, model, locale) => getCached(ref, model, locale),
     setCached,
     now: () => Date.now(),
   };

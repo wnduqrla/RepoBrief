@@ -1,6 +1,7 @@
+import { messages, type Locale } from '@/lib/i18n';
 import { icon } from './icons';
 
-export function createSummaryButton(onToggle: () => void): {
+export function createSummaryButton(onToggle: () => void, locale: Locale = 'ko'): {
   el: HTMLButtonElement;
   setExpanded(expanded: boolean): void;
 } {
@@ -8,7 +9,7 @@ export function createSummaryButton(onToggle: () => void): {
   el.type = 'button';
   el.className = 'grs-btn';
   const label = document.createElement('span');
-  label.textContent = '요약';
+  label.textContent = messages(locale).summarize;
   const caret = document.createElement('span');
   caret.className = 'grs-caret';
   caret.dataset.part = 'caret';

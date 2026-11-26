@@ -11,6 +11,25 @@ export const SUMMARIZE_TIMEOUT_MS = 30_000;
 /** Gemini 과부하(busy)일 때, 아직 받은 글자가 없으면 이 간격으로 다시 요청한다. 429(한도 초과)는 다시 하지 않는다. */
 export const BUSY_RETRY_DELAYS_MS = [1000, 2000];
 
+/** signal이 abort되면 기다리던 promise를 버리고 AbortError로 끝낸다(응답이 오지 않는 요청 대비). */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
+    const onAbort = () => reject(new DOMException('aborted', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (v) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(e);
+      },
+    );
+  });
+}
+
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
@@ -54,6 +73,9 @@ export async function summarize(
   }, SUMMARIZE_TIMEOUT_MS);
 
   const stopped = () => signal.aborted || timedOut;
+  // 시간 초과 때 어디서 멈췄는지 진단 정보로 남긴다.
+  let stage: 'github' | 'gemini-wait' | 'gemini-stream' | 'retry-wait' = 'github';
+  let text = '';
   const send = (e: SummarizeEvent) => {
     if (signal.aborted) return;
     try {
@@ -74,15 +96,16 @@ export async function summarize(
       return send({ type: 'done', summary: cached.summary, model, lowInfo: cached.lowInfo, cached: true });
     }
 
-    const ctx = await deps.loadContext(ref);
+    const ctx = await untilAborted(deps.loadContext(ref), inner.signal);
     if (stopped()) throw new DOMException('stopped', 'AbortError');
     send({ type: 'start', model });
 
-    let text = '';
     const body = buildRequestBody(ctx, model, locale);
     for (let attempt = 0; ; attempt++) {
       try {
+        stage = 'gemini-wait';
         for await (const chunk of deps.stream(apiKey, model, body, inner.signal)) {
+          stage = 'gemini-stream';
           if (stopped()) throw new DOMException('stopped', 'AbortError');
           text += chunk;
           send({ type: 'delta', text });
@@ -92,6 +115,7 @@ export async function summarize(
         const retryable =
           e instanceof SummarizeError && e.kind === 'busy' && text === '' && attempt < BUSY_RETRY_DELAYS_MS.length;
         if (!retryable) throw e;
+        stage = 'retry-wait';
         await sleep(BUSY_RETRY_DELAYS_MS[attempt]!, inner.signal);
       }
     }
@@ -107,7 +131,10 @@ export async function summarize(
     send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
   } catch (e) {
     if (signal.aborted) return;
-    if (timedOut) return send({ type: 'error', kind: 'network' });
+    if (timedOut) {
+      const where = stage === 'gemini-stream' ? `${stage} (${text.length} chars)` : stage;
+      return send({ type: 'error', kind: 'network', detail: `timeout ${SUMMARIZE_TIMEOUT_MS}ms at ${where}` });
+    }
     if (e instanceof SummarizeError) {
       send({
         type: 'error',

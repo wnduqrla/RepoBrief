@@ -170,7 +170,7 @@ describe('summarize 시간 제한', () => {
     await vi.advanceTimersByTimeAsync(SUMMARIZE_TIMEOUT_MS);
     await done;
     expect(SUMMARIZE_TIMEOUT_MS).toBe(30_000);
-    expect(events.at(-1)).toEqual({ type: 'error', kind: 'network' });
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'network', detail: 'timeout 30000ms at gemini-stream (6 chars)' });
     expect(deps.setCached).not.toHaveBeenCalled();
   });
 });
@@ -257,5 +257,33 @@ describe('summarize: Gemini 과부하(busy) 자동 재시도', () => {
     await done;
     expect(deps.stream).toHaveBeenCalledTimes(1);
     expect(events.some((e) => e.type === 'error')).toBe(false);
+  });
+});
+
+describe('summarize: 시간 초과 단계 진단', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('README를 받다가 멈추면 github 단계', async () => {
+    vi.useFakeTimers();
+    const deps = makeDeps({ loadContext: vi.fn(() => new Promise<RepoContext>(() => {})) });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(SUMMARIZE_TIMEOUT_MS);
+    await done;
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'network', detail: 'timeout 30000ms at github' });
+  });
+
+  it('Gemini 첫 응답을 기다리다 멈추면 gemini-wait 단계', async () => {
+    vi.useFakeTimers();
+    const deps = makeDeps({
+      stream: vi.fn(async function* (_k: string, _m: unknown, _b: unknown, signal: AbortSignal) {
+        await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      }) as unknown as SummarizeDeps['stream'],
+    });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(SUMMARIZE_TIMEOUT_MS);
+    await done;
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'network', detail: 'timeout 30000ms at gemini-wait' });
   });
 });

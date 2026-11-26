@@ -1,7 +1,7 @@
 # Chrome Web Store listing (English)
 
 ## Name
-Repo 3-Line Summary *(working name — same as `public/_locales/en/messages.json`)*
+RepoBrief – 3-line summaries for GitHub repos *(same as `public/_locales/en/messages.json`; short name: RepoBrief)*
 
 ## Summary (≤132 characters)
 Summarize GitHub repos on Trending and your feed in three lines—problem, solution, audience—with your own Gemini API key.
@@ -9,7 +9,7 @@ Summarize GitHub repos on Trending and your feed in three lines—problem, solut
 ## Description
 GitHub Trending and your feed are full of interesting repositories, but you often have to read a long README before you know whether one is for you.
 
-Repo 3-Line Summary adds a "Summarize" button next to each repository's Star button. One click gives you three lines:
+RepoBrief adds a "Summarize" button next to each repository's Star button. One click gives you three lines:
 - Problem: what pain point the project starts from
 - Solution: how it solves it
 - Audience: who needs it

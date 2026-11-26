@@ -1,4 +1,5 @@
 {
-  "extName": { "message": "레포 3줄 요약" },
+  "extName": { "message": "RepoBrief – GitHub 레포 세 줄 요약" },
+  "extShortName": { "message": "RepoBrief" },
   "extDescription": { "message": "GitHub 트렌딩·피드에서 레포를 문제·해결·대상 세 줄로 요약해요." }
 }

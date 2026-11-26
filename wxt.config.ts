@@ -5,6 +5,7 @@ export default defineConfig({
   manifest: {
     // 이름·설명은 public/_locales/<언어>/messages.json (웹스토어 등록 언어별로 표시)
     name: '__MSG_extName__',
+    short_name: '__MSG_extShortName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
     permissions: ['storage'],

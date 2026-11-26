@@ -99,7 +99,7 @@ const ko: Messages = {
     },
   },
   options: {
-    appName: '레포 3줄 요약',
+    appName: 'RepoBrief',
     settings: '설정',
     tagline: 'GitHub 트렌딩·피드에서 레포를 문제·해결·대상 세 줄로 요약해요.',
     okTitle: '연결됐어요.',
@@ -173,7 +173,7 @@ const en: Messages = {
     },
   },
   options: {
-    appName: 'Repo 3-Line Summary',
+    appName: 'RepoBrief',
     settings: 'Settings',
     tagline: 'Summarize repos on GitHub Trending and your feed in three lines: problem, solution, audience.',
     okTitle: 'Connected.',

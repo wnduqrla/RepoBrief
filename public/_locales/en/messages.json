@@ -1,4 +1,5 @@
 {
-  "extName": { "message": "Repo 3-Line Summary" },
+  "extName": { "message": "RepoBrief – 3-line summaries for GitHub repos" },
+  "extShortName": { "message": "RepoBrief" },
   "extDescription": { "message": "Summarize repos on GitHub Trending and your feed in three lines: problem, solution, audience." }
 }

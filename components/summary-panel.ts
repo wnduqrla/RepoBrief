@@ -53,7 +53,9 @@ export function createSummaryPanel(
   el.hidden = true;
 
   function render(state: PanelState) {
-    const m = messages(getLocale());
+    const locale = getLocale();
+    const m = messages(locale);
+    el.dataset.locale = locale;
     if (state.status === 'error') {
       const row = h('div', 'grs-err');
       const msg = h('span', '');

@@ -155,3 +155,15 @@ describe('영어 표시', () => {
     expect(p.el.textContent).toContain('Open settings');
   });
 });
+
+describe('라벨 열 정렬', () => {
+  it('패널에 언어를 표시해 라벨 열 폭을 언어별로 고정한다', () => {
+    let locale: 'ko' | 'en' = 'en';
+    const p = createSummaryPanel('feed', () => locale);
+    p.render({ status: 'loading', model: 'gemini-3.1-flash-lite' });
+    expect(p.el.dataset.locale).toBe('en');
+    locale = 'ko';
+    p.render({ status: 'loading', model: 'gemini-3.1-flash-lite' });
+    expect(p.el.dataset.locale).toBe('ko');
+  });
+});

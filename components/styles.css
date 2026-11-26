@@ -49,8 +49,11 @@
 
 /* ---- 요약 박스: Primer Box ---- */
 .grs-panel[hidden] { display: none; }
+.grs-panel[data-locale="en"] { --grs-label-w: 64px; }
 .grs-panel--trending { max-width: 75%; }
 .grs-panel {
+  /* 라벨 열 폭: 행마다 따로 계산하면 'Audience'처럼 긴 라벨만 본문이 밀리므로 언어별로 고정 */
+  --grs-label-w: 40px;
   font-family: var(--grs-font);
   font-size: 14px;
   line-height: 1.5;
@@ -72,7 +75,7 @@
 }
 .grs-item {
   display: grid;
-  grid-template-columns: minmax(40px, max-content) 1fr;
+  grid-template-columns: var(--grs-label-w) 1fr;
   gap: 12px;
   align-items: start;
   padding: 8px 12px;

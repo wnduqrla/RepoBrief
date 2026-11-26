@@ -22,4 +22,10 @@ describe('styles.css', () => {
   it('버튼 오른쪽에 Star와의 간격 8px', () => {
     expect(rule('.grs-btn')).toContain('margin-right: 8px');
   });
+
+  it('라벨 열은 행마다 달라지지 않게 언어별 고정 폭', () => {
+    expect(rule('.grs-item')).toContain('grid-template-columns: var(--grs-label-w) 1fr');
+    expect(css).toMatch(/\.grs-panel\s*\{[^}]*--grs-label-w: 40px/);
+    expect(css).toMatch(/\.grs-panel\[data-locale="en"\]\s*\{[^}]*--grs-label-w: 64px/);
+  });
 });

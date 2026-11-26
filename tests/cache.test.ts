@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { CACHE_MAX_ENTRIES, CACHE_TTL_MS, clearCache, getCached, setCached } from '@/lib/cache';
+import { CACHE_MAX_ENTRIES, CACHE_TTL_MS, clearCache, countCached, getCached, setCached } from '@/lib/cache';
 import type { ModelId } from '@/lib/types';
 
 const s = { problem: 'p', solution: 's', audience: 'a' };
@@ -40,5 +40,12 @@ describe('cache', () => {
     await setCached({ owner: 'a', name: 'b' }, e(0));
     await clearCache();
     expect(await getCached({ owner: 'a', name: 'b' }, 'gemini-3.1-flash-lite', 1)).toBeNull();
+  });
+
+  it('countCached는 7일이 지나지 않은 요약 개수', async () => {
+    expect(await countCached(0)).toBe(0);
+    await setCached({ owner: 'a', name: 'b' }, e(0));
+    await setCached({ owner: 'a', name: 'c' }, e(CACHE_TTL_MS));
+    expect(await countCached(CACHE_TTL_MS + 1)).toBe(1);
   });
 });

@@ -43,6 +43,12 @@ export async function setCached(ref: RepoRef, entry: CacheEntry): Promise<void> 
   await cacheItem.setValue(all);
 }
 
+/** 아직 유효한(7일이 지나지 않은) 요약 개수. 설정 화면 표시용. */
+export async function countCached(now: number = Date.now()): Promise<number> {
+  const all = await cacheItem.getValue();
+  return Object.values(all).filter((e) => now - e.createdAt <= CACHE_TTL_MS).length;
+}
+
 export async function clearCache(): Promise<void> {
   await cacheItem.removeValue();
 }

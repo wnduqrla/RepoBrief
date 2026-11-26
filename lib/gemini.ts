@@ -41,12 +41,16 @@ async function request(fetchFn: typeof fetch, url: string, init: RequestInit): P
   }
 }
 
-function textOf(data: string): string {
+function parseChunk(data: string): { text: string; finishReason?: string } {
   try {
-    const chunk = JSON.parse(data) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    return (chunk.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+    const chunk = JSON.parse(data) as {
+      candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+    };
+    const candidate = chunk.candidates?.[0];
+    const text = (candidate?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+    return { text, finishReason: candidate?.finishReason };
   } catch {
-    return '';
+    return { text: '' };
   }
 }
 
@@ -66,6 +70,7 @@ export async function* streamGenerate(
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
+  let finishReason: string | undefined;
   try {
     while (true) {
       const { value, done } = await reader.read();
@@ -74,8 +79,9 @@ export async function* streamGenerate(
       buffer = done ? '' : lines.pop()!;
       for (const line of lines) {
         if (!line.startsWith('data:')) continue;
-        const text = textOf(line.slice(5).trim());
-        if (text) yield text;
+        const chunk = parseChunk(line.slice(5).trim());
+        if (chunk.finishReason) finishReason = chunk.finishReason;
+        if (chunk.text) yield chunk.text;
       }
       if (done) break;
     }
@@ -86,6 +92,9 @@ export async function* streamGenerate(
   } finally {
     reader.releaseLock();
   }
+  // STOP이 아닌 종료(MAX_TOKENS, SAFETY 등)는 잘린 결과일 수 있으니 완성으로 보지 않는다.
+  if (!finishReason) throw new SummarizeError('network');
+  if (finishReason !== 'STOP') throw new SummarizeError('unknown');
 }
 
 export async function testApiKey(

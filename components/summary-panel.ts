@@ -54,9 +54,15 @@ function link(text: string, action: string, onClick: () => void): HTMLButtonElem
   return a;
 }
 
-export function createSummaryPanel(): { el: HTMLElement; render(state: PanelState): void } {
-  const el = h('section', 'grs-panel');
+export function createSummaryPanel(kind: 'trending' | 'feed' = 'feed'): {
+  el: HTMLElement;
+  render(state: PanelState): void;
+  setVisible(visible: boolean): void;
+} {
+  // 표시·폭은 Shadow 안에서 처리한다. WXT가 호스트에 `all: initial !important`를 걸어 호스트 인라인 스타일은 먹지 않는다.
+  const el = h('section', kind === 'trending' ? 'grs-panel grs-panel--trending' : 'grs-panel');
   el.setAttribute('aria-live', 'polite');
+  el.hidden = true;
 
   function render(state: PanelState) {
     if (state.status === 'error') {
@@ -101,5 +107,11 @@ export function createSummaryPanel(): { el: HTMLElement; render(state: PanelStat
     el.replaceChildren(head, ...rows);
   }
 
-  return { el, render };
+  return {
+    el,
+    render,
+    setVisible(visible) {
+      el.hidden = !visible;
+    },
+  };
 }

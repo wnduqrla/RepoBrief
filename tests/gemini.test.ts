@@ -17,7 +17,8 @@ const sse = (...chunks: string[]) =>
     }),
     { status: 200 },
   );
-const part = (t: string) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] })}\n\n`;
+const part = (t: string, finishReason?: string) =>
+  `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] }, ...(finishReason ? { finishReason } : {}) }] })}\n\n`;
 const errBody = (status: number, error: unknown) => new Response(JSON.stringify({ error }), { status });
 
 async function collect(f: unknown) {
@@ -28,7 +29,7 @@ async function collect(f: unknown) {
 
 describe('streamGenerate', () => {
   it('SSE 조각을 순서대로 yield, 청크 경계에 걸린 줄 처리', async () => {
-    const whole = part('문제: ') + part('A');
+    const whole = part('문제: ') + part('A', 'STOP');
     const f = vi.fn(async () => sse(whole.slice(0, 17), whole.slice(17)));
     expect((await collect(f)).join('')).toBe('문제: A');
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
@@ -39,7 +40,7 @@ describe('streamGenerate', () => {
   });
 
   it('URL에 키를 넣지 않는다', async () => {
-    const f = vi.fn(async () => sse(part('x')));
+    const f = vi.fn(async () => sse(part('x', 'STOP')));
     await collect(f);
     const [url] = f.mock.calls[0] as unknown as [string];
     expect(url).not.toContain('key=');
@@ -47,8 +48,18 @@ describe('streamGenerate', () => {
 
   it('텍스트 없는 조각(메타데이터)은 건너뛴다', async () => {
     const meta = `data: ${JSON.stringify({ usageMetadata: { totalTokenCount: 3 } })}\n\n`;
-    const f = vi.fn(async () => sse(part('a'), meta, part('b')));
+    const f = vi.fn(async () => sse(part('a'), meta, part('b', 'STOP')));
     expect(await collect(f)).toEqual(['a', 'b']);
+  });
+
+  it('MAX_TOKENS 등으로 끝나면 unknown (잘린 결과를 완성으로 보지 않음)', async () => {
+    const f = vi.fn(async () => sse(part('문제: A\n해결: B\n대상: C'), part(' 잘', 'MAX_TOKENS')));
+    await expect(collect(f)).rejects.toMatchObject({ kind: 'unknown' });
+  });
+
+  it('finishReason 없이 스트림이 끊기면 network', async () => {
+    const f = vi.fn(async () => sse(part('문제: A')));
+    await expect(collect(f)).rejects.toMatchObject({ kind: 'network' });
   });
 
   it('429는 rate-limited와 retryDelay 초', async () => {

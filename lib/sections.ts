@@ -1,6 +1,6 @@
 import type { Summary } from './types';
 
-const LABEL = /^\s*(?:\*\*)?(문제|해결|대상)(?:\*\*)?\s*[:：]\s*/gm;
+const LABEL = /^\s*(?:(?:[-*•]|\d+[.)]|#{1,6})\s*)?(?:\*\*)?(문제|해결|대상)(?:\*\*)?[ \t]*[:：][ \t]*/gm;
 const KEY: Record<string, keyof Summary> = { 문제: 'problem', 해결: 'solution', 대상: 'audience' };
 
 export function parseSections(text: string): Partial<Summary> {

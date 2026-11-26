@@ -34,12 +34,13 @@ html, body {
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  margin: 0;
   font-family: var(--grs-font);
   font-size: 12px;
   font-weight: 500;
   line-height: 20px;
   color: var(--grs-fg);
+  margin-right: 8px;
+  vertical-align: top;
   white-space: nowrap;
   cursor: pointer;
   background: var(--grs-btn-bg);
@@ -55,6 +56,8 @@ html, body {
 .grs-caret { display: inline-flex; margin-left: -2px; color: var(--grs-fg-muted); }
 
 /* ---- 요약 박스: Primer Box ---- */
+.grs-panel[hidden] { display: none; }
+.grs-panel--trending { max-width: 75%; }
 .grs-panel {
   margin-top: 12px;
   overflow: hidden;

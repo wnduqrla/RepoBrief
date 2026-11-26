@@ -39,7 +39,7 @@ export function buildRequestBody(ctx: RepoContext, model: ModelId): GeminiReques
     contents: [{ role: 'user', parts: [{ text }] }],
     generationConfig: {
       temperature: 0.3,
-      maxOutputTokens: 600,
+      maxOutputTokens: 1024,
       thinkingConfig: { thinkingLevel: MODELS[model].thinkingLevel },
     },
   };

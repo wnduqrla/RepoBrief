@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CacheEntry } from '@/lib/cache';
 import { SummarizeError } from '@/lib/errors';
-import { summarize, type SummarizeDeps } from '@/lib/summarize';
+import { prefetchIfNeeded, summarize, SUMMARIZE_TIMEOUT_MS, type SummarizeDeps } from '@/lib/summarize';
 import type { RepoContext, SummarizeEvent } from '@/lib/types';
 
 const ref = { owner: 'o', name: 'r' };
@@ -127,5 +127,47 @@ describe('summarize', () => {
     });
     const events = await run(deps, controller.signal);
     expect(events).toEqual([{ type: 'start', model: 'gemini-3.1-flash-lite' }]);
+  });
+});
+
+describe('summarize 시간 제한', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('응답이 멈추면 30초 뒤 network 오류로 끝나고 캐시 안 함', async () => {
+    vi.useFakeTimers();
+    const deps = makeDeps({
+      stream: vi.fn(async function* (_k: string, _m: unknown, _b: unknown, signal: AbortSignal) {
+        yield '문제: A\n';
+        await new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      }) as unknown as SummarizeDeps['stream'],
+    });
+    const events: SummarizeEvent[] = [];
+    const done = summarize(ref, deps, (e) => events.push(e), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(SUMMARIZE_TIMEOUT_MS);
+    await done;
+    expect(SUMMARIZE_TIMEOUT_MS).toBe(30_000);
+    expect(events.at(-1)).toEqual({ type: 'error', kind: 'network' });
+    expect(deps.setCached).not.toHaveBeenCalled();
+  });
+});
+
+describe('prefetchIfNeeded', () => {
+  it('캐시에 있으면 미리 받지 않는다', async () => {
+    const prefetch = vi.fn();
+    const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', lowInfo: false, createdAt: 1 };
+    await prefetchIfNeeded(ref, makeDeps({ getCached: vi.fn(async () => entry) }), prefetch);
+    expect(prefetch).not.toHaveBeenCalled();
+  });
+
+  it('캐시에 없으면 미리 받는다', async () => {
+    const prefetch = vi.fn();
+    await prefetchIfNeeded(ref, makeDeps(), prefetch);
+    expect(prefetch).toHaveBeenCalledWith(ref);
+  });
+
+  it('키가 없으면 미리 받지 않는다', async () => {
+    const prefetch = vi.fn();
+    await prefetchIfNeeded(ref, makeDeps({ getApiKey: vi.fn(async () => '') }), prefetch);
+    expect(prefetch).not.toHaveBeenCalled();
   });
 });

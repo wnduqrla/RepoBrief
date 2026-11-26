@@ -102,3 +102,40 @@ describe('errorMessage', () => {
     expect(errorMessage('unknown')).toBe('요약 중 문제가 생겼어요.');
   });
 });
+
+describe('패널 표시와 폭', () => {
+  it('처음엔 숨겨져 있고 setVisible로 바뀐다(Shadow 안에서 처리)', () => {
+    const p = createSummaryPanel('feed');
+    expect(p.el.hidden).toBe(true);
+    p.setVisible(true);
+    expect(p.el.hidden).toBe(false);
+    p.setVisible(false);
+    expect(p.el.hidden).toBe(true);
+  });
+
+  it('트렌딩은 설명 폭(75%) 클래스를 단다', () => {
+    expect(createSummaryPanel('trending').el.classList.contains('grs-panel--trending')).toBe(true);
+    expect(createSummaryPanel('feed').el.classList.contains('grs-panel--trending')).toBe(false);
+  });
+});
+
+describe('onHoverIntent', () => {
+  it('200ms 머물면 한 번만 부르고, 그 전에 떠나면 부르지 않는다', async () => {
+    vi.useFakeTimers();
+    const { onHoverIntent } = await import('@/components/hover-intent');
+    const el = document.createElement('button');
+    const cb = vi.fn();
+    onHoverIntent(el, 200, cb);
+    el.dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(150);
+    el.dispatchEvent(new Event('pointerleave'));
+    vi.advanceTimersByTime(500);
+    expect(cb).not.toHaveBeenCalled();
+    el.dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(200);
+    el.dispatchEvent(new Event('pointerenter'));
+    vi.advanceTimersByTime(200);
+    expect(cb).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+});

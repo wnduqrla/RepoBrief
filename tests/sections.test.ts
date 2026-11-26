@@ -31,3 +31,11 @@ describe('parseSections', () => {
     expect(isCompleteSummary(parseSections('문제: A\n해결: B\n대상: '))).toBe(false);
   });
 });
+
+describe('parseSections: 목록·제목 접두어', () => {
+  it('- / * / 1. / ### 접두어를 허용한다', () => {
+    expect(parseSections('- 문제: A\n* **해결**: B\n1. 대상: C')).toEqual({ problem: 'A', solution: 'B', audience: 'C' });
+    expect(parseSections('### 문제\n: A\n')).toEqual({});
+    expect(parseSections('### 문제: A\n## 해결: B\n2) 대상: C')).toEqual({ problem: 'A', solution: 'B', audience: 'C' });
+  });
+});

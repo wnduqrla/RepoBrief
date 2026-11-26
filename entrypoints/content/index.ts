@@ -11,7 +11,9 @@ export default defineContentScript({
   main(ctx) {
     const scan = () => {
       if (!isSupportedPage(location.pathname)) return;
-      mountAll(document, location.pathname, (target) => void mountOne(ctx, target));
+      mountAll(document, location.pathname, (target) => {
+        mountOne(ctx, target).catch(() => {});
+      });
     };
 
     let timer: number | undefined;

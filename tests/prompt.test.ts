@@ -7,7 +7,7 @@ describe('buildRequestBody', () => {
   it('본문에 레포 정보와 README', () => {
     const b = buildRequestBody(ctx, 'gemini-3.1-flash-lite');
     expect(b.contents).toEqual([{ role: 'user', parts: [{ text: '레포: o/r\n설명: d\n토픽: x, y\n주 언어: 알 수 없음\n\nREADME:\n(없음)' }] }]);
-    expect(b.generationConfig).toEqual({ temperature: 0.3, maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } });
+    expect(b.generationConfig).toEqual({ temperature: 0.3, maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'minimal' } });
     expect(b.systemInstruction.parts[0]!.text).toBe(SYSTEM_INSTRUCTION);
   });
 

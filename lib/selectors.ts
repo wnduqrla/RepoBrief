@@ -10,4 +10,5 @@ export const SELECTORS = {
   feedHost: 'section[aria-label^="repository body"]',
 } as const;
 
-export const MOUNTED_ATTR = 'data-grs-mounted';
+/** 우리가 주입하는 Shadow DOM 호스트 태그 */
+export const UI_TAGS = ['grs-button', 'grs-panel'] as const;

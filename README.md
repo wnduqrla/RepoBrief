@@ -30,7 +30,7 @@ GitHub 트렌딩과 피드에서 **요약 버튼 한 번**이면, 그 레포가 
 ## 무엇을, 어디로 보내나요?
 
 - **API 키**는 이 브라우저에만 저장돼요(`chrome.storage.local`). 다른 기기와 동기화하지 않아요.
-- 버튼을 누른 **공개 레포**의 설명·토픽·README만 보내요. 받는 곳은 딱 두 곳이에요.
+- 버튼을 누른 **공개 레포**의 설명·토픽·README만 보내요. 버튼에 마우스를 잠시 올리면 빠른 응답을 위해 README만 미리 받아 둬요. 받는 곳은 딱 두 곳이에요.
   - `api.github.com`: README를 가져와요.
   - `generativelanguage.googleapis.com`: Google Gemini가 요약해요.
 - 비공개 레포는 아무것도 보내지 않아요.

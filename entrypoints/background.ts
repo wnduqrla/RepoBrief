@@ -2,7 +2,7 @@ import { getCached, setCached } from '@/lib/cache';
 import { streamGenerate } from '@/lib/gemini';
 import { createRepoContextLoader } from '@/lib/readme';
 import { apiKeyItem, modelItem } from '@/lib/settings';
-import { summarize, type SummarizeDeps } from '@/lib/summarize';
+import { prefetchIfNeeded, summarize, type SummarizeDeps } from '@/lib/summarize';
 import { SUMMARIZE_PORT, type BgMessage, type SummarizeRequest } from '@/lib/types';
 
 export default defineBackground(() => {
@@ -33,7 +33,7 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((msg: BgMessage) => {
-    if (msg?.type === 'prefetch') loader.prefetch(msg.ref);
+    if (msg?.type === 'prefetch') void prefetchIfNeeded(msg.ref, deps, loader.prefetch);
     if (msg?.type === 'open-options') void browser.runtime.openOptionsPage();
   });
 });

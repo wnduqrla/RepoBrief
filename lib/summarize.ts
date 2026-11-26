@@ -4,6 +4,9 @@ import { buildRequestBody, type GeminiRequestBody } from './prompt';
 import { isCompleteSummary, parseSections } from './sections';
 import type { ModelId, RepoContext, RepoRef, SummarizeEvent } from './types';
 
+/** 요약 한 번에 허용하는 최대 시간. 넘으면 network 오류로 끝낸다. */
+export const SUMMARIZE_TIMEOUT_MS = 30_000;
+
 export interface SummarizeDeps {
   getApiKey(): Promise<string>;
   getModel(): Promise<ModelId>;
@@ -20,8 +23,24 @@ export async function summarize(
   emit: (e: SummarizeEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  // 사용자가 접으면(signal) 조용히 끝내고, 시간이 넘으면(timedOut) network 오류로 끝낸다.
+  const inner = new AbortController();
+  const onOuterAbort = () => inner.abort();
+  signal.addEventListener('abort', onOuterAbort);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    inner.abort();
+  }, SUMMARIZE_TIMEOUT_MS);
+
+  const stopped = () => signal.aborted || timedOut;
   const send = (e: SummarizeEvent) => {
-    if (!signal.aborted) emit(e);
+    if (signal.aborted) return;
+    try {
+      emit(e);
+    } catch {
+      // 상대가 이미 연결을 끊었으면 보낼 곳이 없다.
+    }
   };
 
   try {
@@ -35,16 +54,16 @@ export async function summarize(
     }
 
     const ctx = await deps.loadContext(ref);
-    if (signal.aborted) return;
+    if (stopped()) throw new DOMException('stopped', 'AbortError');
     send({ type: 'start', model });
 
     let text = '';
-    for await (const chunk of deps.stream(apiKey, model, buildRequestBody(ctx, model), signal)) {
-      if (signal.aborted) return;
+    for await (const chunk of deps.stream(apiKey, model, buildRequestBody(ctx, model), inner.signal)) {
+      if (stopped()) throw new DOMException('stopped', 'AbortError');
       text += chunk;
       send({ type: 'delta', text });
     }
-    if (signal.aborted) return;
+    if (stopped()) throw new DOMException('stopped', 'AbortError');
 
     const parsed = parseSections(text);
     if (!isCompleteSummary(parsed)) return send({ type: 'error', kind: 'unknown' });
@@ -53,12 +72,29 @@ export async function summarize(
     send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
   } catch (e) {
     if (signal.aborted) return;
+    if (timedOut) return send({ type: 'error', kind: 'network' });
     if (e instanceof SummarizeError) {
-      send(e.retryAfterSec === undefined
-        ? { type: 'error', kind: e.kind }
-        : { type: 'error', kind: e.kind, retryAfterSec: e.retryAfterSec });
+      send(
+        e.retryAfterSec === undefined
+          ? { type: 'error', kind: e.kind }
+          : { type: 'error', kind: e.kind, retryAfterSec: e.retryAfterSec },
+      );
       return;
     }
     send({ type: 'error', kind: 'unknown' });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', onOuterAbort);
   }
+}
+
+/** 마우스를 올렸을 때 README를 미리 받는다. 키가 없거나 이미 캐시에 있으면 GitHub 요청을 아낀다. */
+export async function prefetchIfNeeded(
+  ref: RepoRef,
+  deps: Pick<SummarizeDeps, 'getApiKey' | 'getModel' | 'getCached'>,
+  prefetch: (ref: RepoRef) => void,
+): Promise<void> {
+  if (!(await deps.getApiKey())) return;
+  if (await deps.getCached(ref, await deps.getModel())) return;
+  prefetch(ref);
 }

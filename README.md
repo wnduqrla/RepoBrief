@@ -13,7 +13,7 @@
 
 ## Install
 
-1. Install RepoBrief from the Chrome Web Store. *(link coming after review)*
+1. Install RepoBrief from the [Chrome Web Store](https://chromewebstore.google.com/detail/ocifgdhheoflooohcgokjlafnjnglanc).
 2. Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 3. Paste it into the settings page that opens, then click **Test connection & save**.
 

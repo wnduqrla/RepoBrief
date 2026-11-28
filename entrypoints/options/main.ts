@@ -56,6 +56,8 @@ function renderText() {
   toggleKey.setAttribute('aria-label', keyLabel);
   toggleKey.title = keyLabel;
   languageSelect.value = locale;
+  // 처리방침도 설정 화면과 같은 언어로 연다.
+  $<HTMLAnchorElement>('privacyLink').href = `/privacy.html?lang=${locale}`;
   renderStatus();
   renderModels(selectedModel());
   renderSaveButton();

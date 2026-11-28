@@ -1,75 +1,202 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RepoBrief · 개인정보 처리방침 / Privacy Policy</title>
+<title>RepoBrief · Privacy Policy</title>
 <style>
-  :root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #fff; --border: #d1d9e0; --accent: #0969da; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #f0f6fc; --muted: #9198a1; --bg: #0d1117; --border: #3d444d; --accent: #4493f8; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Apple SD Gothic Neo", sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 48px 16px; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  h2 { font-size: 18px; margin: 32px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
-  .muted { color: var(--muted); font-size: 14px; }
-  a { color: var(--accent); }
-  code { font-size: 14px; }
+  /* GitHub Primer 토큰 (entrypoints/options/style.css와 같은 값). */
+  :root {
+    color-scheme: light dark;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Apple SD Gothic Neo", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --fg: #1f2328; --fg-muted: #59636e; --fg-accent: #0969da;
+    --bg: #ffffff; --bg-muted: #f6f8fa; --bg-inset: #f6f8fa;
+    --border: #d1d9e0; --border-muted: #d1d9e0b3;
+    --input-bg: #ffffff; --focus: #0969da;
+    --neutral-muted: #818b981f;
+    --note-fg: #0969da; --note-border: #0969da;
+    --period: #f5a524;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #f0f6fc; --fg-muted: #9198a1; --fg-accent: #4493f8;
+      --bg: #0d1117; --bg-muted: #151b23; --bg-inset: #010409;
+      --border: #3d444d; --border-muted: #3d444db3;
+      --input-bg: #0d1117; --focus: #1f6feb;
+      --neutral-muted: #656c7633;
+      --note-fg: #4493f8; --note-border: #1f6feb;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font); }
+  a { color: var(--fg-accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  svg { flex-shrink: 0; fill: currentColor; }
+  [hidden] { display: none !important; }
+
+  /* 머리줄: 설정 화면과 같은 모양 */
+  .hdr { min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--bg-inset); border-bottom: 1px solid var(--border); }
+  .app-icon { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--border); }
+  .crumb { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .crumb b { font-weight: 600; }
+  .crumb .muted { color: var(--fg-muted); }
+  .crumb #crumbTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 언어 선택: Primer select + 지구본 아이콘 */
+  .lang { margin-left: auto; position: relative; display: flex; align-items: center; }
+  .lang svg { position: absolute; left: 10px; color: var(--fg-muted); pointer-events: none; }
+  .select {
+    height: 32px; padding: 0 32px 0 32px; font: 500 14px var(--font); color: var(--fg);
+    background: var(--input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='%2359636e'%3E%3Cpath d='m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z'/%3E%3C/svg%3E") no-repeat right 8px center;
+    border: 1px solid var(--border); border-radius: 6px; appearance: none; cursor: pointer;
+  }
+  .select:hover { background-color: var(--bg-muted); }
+  .select:focus-visible { border-color: var(--focus); outline: 1px solid var(--focus); }
+
+  /* 본문 */
+  .page { max-width: 768px; margin: 0 auto; padding: 32px 24px 64px; }
+  .pagehead { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+  .big-icon { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--bg-muted); border: 1px solid var(--border); color: var(--fg-muted); }
+  .pagehead h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .pagehead p { margin: 2px 0 0; color: var(--fg-muted); }
+
+  /* README 파일 박스 */
+  .Box { border: 1px solid var(--border); border-radius: 6px; }
+  .Box-header { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bg-muted); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; font-weight: 600; font-size: 14px; }
+  .Box-header svg { color: var(--fg-muted); }
+
+  /* GitHub 마크다운 본문 */
+  .markdown-body { padding: 8px 32px 32px; font-size: 16px; line-height: 1.5; word-wrap: break-word; }
+  .markdown-body h2 { font-size: 1.5em; font-weight: 600; line-height: 1.25; margin: 24px 0 16px; padding-bottom: .3em; border-bottom: 1px solid var(--border-muted); }
+  .markdown-body p, .markdown-body ul { margin: 0 0 16px; }
+  .markdown-body ul { padding-left: 2em; }
+  .markdown-body li + li { margin-top: .25em; }
+  .markdown-body strong { font-weight: 600; }
+  .markdown-body code { padding: .2em .4em; font: 85%/1 var(--mono); background: var(--neutral-muted); border-radius: 6px; white-space: break-spaces; }
+  .markdown-body > :last-child { margin-bottom: 0; }
+  /* 한·중·일 문장은 어절 단위로 줄바꿈 */
+  article:lang(ko) { word-break: keep-all; }
+
+  /* GitHub 알림 블록 ([!NOTE]) */
+  .markdown-alert { padding: 8px 16px; margin: 0 0 16px; border-left: .25em solid var(--note-border); }
+  .markdown-alert > :last-child { margin-bottom: 0; }
+  .markdown-alert-title { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--note-fg); margin-bottom: 4px !important; }
+
+  .foot { margin-top: 24px; font-size: 12px; color: var(--fg-muted); }
+
+  @media (max-width: 543px) {
+    .hdr { padding: 0 16px; }
+    .page { padding: 24px 16px 48px; }
+    .markdown-body { padding: 8px 16px 24px; }
+    .crumb .app-name, .crumb .sep { display: none; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>개인정보 처리방침</h1>
-  <p class="muted">RepoBrief 크롬 확장 · 시행일 2026-11-26</p>
+<header class="hdr">
+  <span class="app-icon">
+    <svg width="20" height="20" viewBox="0 0 256 256" aria-hidden="true"><path d="M58 56H198A18 18 0 0 1 198 92H58A18 18 0 0 1 58 56Z M58 108H158A18 18 0 0 1 158 144H58A18 18 0 0 1 58 108Z M58 160H106A18 18 0 0 1 106 196H58A18 18 0 0 1 58 160Z"/><path fill="#F5A524" d="M146.92 178a19.08 19.08 0 1 0 38.16 0a19.08 19.08 0 1 0 -38.16 0Z"/></svg>
+  </span>
+  <span class="crumb"><b class="app-name">RepoBrief</b><span class="muted sep">/</span><span id="crumbTitle">Privacy Policy</span></span>
+  <!-- privacy.js가 아래 <article lang> 목록으로 옵션을 채우고 보이게 한다. 스크립트가 없으면 영어만 보인다. -->
+  <label class="lang" hidden id="langWrap">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.353.552.714 1.192 1.436 2.874 1.58 4.948Z"/></svg>
+    <select id="lang" class="select" aria-label="Language"></select>
+  </label>
+</header>
 
-  <h2>수집하는 정보</h2>
-  <p>이 확장은 사용자의 개인정보를 수집하지 않습니다. 개발자가 운영하는 서버가 없고, 분석 도구나 로그 수집도 없습니다.</p>
+<main class="page">
+<!--
+  언어마다 <article lang="코드" data-label="그 언어로 쓴 언어 이름"> 하나.
+  새 언어는 article 블록을 복사해 번역하면 언어 선택에 자동으로 추가된다. 맨 앞의 영어가 기본값.
+-->
 
-  <h2>브라우저에 저장하는 정보</h2>
-  <ul>
-    <li><strong>Gemini API 키</strong>: 사용자가 입력한 키를 <code>chrome.storage.local</code>에 저장합니다. 다른 기기와 동기화하지 않으며, Google Gemini API 요청에만 사용합니다.</li>
-    <li><strong>모델 설정</strong>과 <strong>요약 결과</strong>: 같은 레포를 다시 요약하지 않도록 최대 7일간 저장합니다. 설정 화면에서 언제든 지울 수 있습니다.</li>
-  </ul>
+<article lang="en" data-label="English">
+  <div class="pagehead">
+    <span class="big-icon"><svg width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.467.133a1.748 1.748 0 0 1 1.066 0l5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.755 1.755 0 0 1 1.217-1.667Zm.61 1.429a.25.25 0 0 0-.153 0l-5.25 1.68a.25.25 0 0 0-.174.238V7c0 1.358.275 2.666 1.057 3.86.784 1.194 2.121 2.34 4.366 3.297a.196.196 0 0 0 .154 0c2.245-.956 3.582-2.104 4.366-3.298C13.225 9.666 13.5 8.36 13.5 7V3.48a.251.251 0 0 0-.174-.237l-5.25-1.68Z"/></svg></span>
+    <div>
+      <h1>Privacy Policy</h1>
+      <p>RepoBrief Chrome extension · Effective 2026-11-26</p>
+    </div>
+  </div>
 
-  <h2>외부로 보내는 정보</h2>
-  <p>사용자가 요약 버튼을 누르거나 버튼 위에 마우스를 잠시 올린 <strong>공개 레포</strong>에 대해서만, 아래 두 곳으로 요청을 보냅니다. 마우스를 올렸을 때는 빠른 응답을 위해 GitHub에서 README만 미리 받아 두고, Gemini에는 버튼을 눌렀을 때만 보냅니다.</p>
-  <ul>
-    <li><code>api.github.com</code>: 레포 설명·토픽·주 언어와 README를 가져옵니다.</li>
-    <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): 위 정보로 요약을 만듭니다. 이때 사용자의 API 키가 요청 헤더에 담깁니다.</li>
-  </ul>
-  <p>비공개이거나 접근할 수 없는 레포는 어떤 정보도 Gemini로 보내지 않습니다.</p>
+  <div class="Box">
+    <div class="Box-header"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></svg>Privacy Policy</div>
+    <div class="markdown-body">
+      <h2>What we collect</h2>
+      <p>This extension does not collect personal information. There is no developer-run server, analytics, or logging.</p>
 
-  <h2>Google Gemini 무료 티어 안내</h2>
-  <p>Gemini API 무료 티어를 사용하는 경우, 보낸 내용(공개 README 등)이 Google의 서비스 개선에 사용될 수 있습니다. 자세한 내용은 Google의 Gemini API 약관을 확인해 주세요.</p>
+      <h2>What is stored in your browser</h2>
+      <ul>
+        <li><strong>Gemini API key</strong>: stored in <code>chrome.storage.local</code>, never synced to other devices, and used only for Google Gemini API requests.</li>
+        <li><strong>Model and language settings</strong> and <strong>summaries</strong>: summaries are kept for up to 7 days so the same repository isn't summarized again. You can clear them on the settings page.</li>
+      </ul>
 
-  <h2>문의</h2>
-  <p>이 프로젝트 GitHub 저장소의 Issues로 문의해 주세요.</p>
+      <h2>What is sent</h2>
+      <p>Requests are sent only for <strong>public repositories</strong> whose Summarize button you click or briefly hover. On hover, only the README is prefetched from GitHub; Gemini is called only when you click.</p>
+      <ul>
+        <li><code>api.github.com</code>: the repository description, topics, primary language, and README.</li>
+        <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): creates the summary from the information above. Your API key is sent in the request header.</li>
+      </ul>
+      <p>Nothing is sent to Gemini for private or inaccessible repositories.</p>
 
-  <hr style="border:0;border-top:1px solid var(--border);margin:48px 0 0">
-  <h1 id="en" style="margin-top:32px">Privacy Policy</h1>
-  <p class="muted">RepoBrief Chrome extension · Effective 2026-11-26</p>
+      <h2>Gemini free tier</h2>
+      <div class="markdown-alert">
+        <p class="markdown-alert-title"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>Note</p>
+        <p>On the Gemini API free tier, what you send (such as public READMEs) may be used to improve Google products. See Google's Gemini API terms for details.</p>
+      </div>
 
-  <h2>What we collect</h2>
-  <p>This extension does not collect personal information. There is no developer-run server, analytics, or logging.</p>
+      <h2>Contact</h2>
+      <p>Please open an issue in this project's <a href="https://github.com/wnduqrla/RepoBrief/issues" target="_blank" rel="noopener">GitHub repository</a>.</p>
+    </div>
+  </div>
+</article>
 
-  <h2>What is stored in your browser</h2>
-  <ul>
-    <li><strong>Gemini API key</strong>: stored in <code>chrome.storage.local</code>, never synced to other devices, and used only for Google Gemini API requests.</li>
-    <li><strong>Model and language settings</strong> and <strong>summaries</strong>: summaries are kept for up to 7 days so the same repository isn't summarized again. You can clear them on the settings page.</li>
-  </ul>
+<article lang="ko" data-label="한국어" hidden>
+  <div class="pagehead">
+    <span class="big-icon"><svg width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.467.133a1.748 1.748 0 0 1 1.066 0l5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.755 1.755 0 0 1 1.217-1.667Zm.61 1.429a.25.25 0 0 0-.153 0l-5.25 1.68a.25.25 0 0 0-.174.238V7c0 1.358.275 2.666 1.057 3.86.784 1.194 2.121 2.34 4.366 3.297a.196.196 0 0 0 .154 0c2.245-.956 3.582-2.104 4.366-3.298C13.225 9.666 13.5 8.36 13.5 7V3.48a.251.251 0 0 0-.174-.237l-5.25-1.68Z"/></svg></span>
+    <div>
+      <h1>개인정보 처리방침</h1>
+      <p>RepoBrief 크롬 확장 · 시행일 2026-11-26</p>
+    </div>
+  </div>
 
-  <h2>What is sent</h2>
-  <p>Requests are sent only for <strong>public repositories</strong> whose Summarize button you click or briefly hover. On hover, only the README is prefetched from GitHub; Gemini is called only when you click.</p>
-  <ul>
-    <li><code>api.github.com</code>: the repository description, topics, primary language, and README.</li>
-    <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): creates the summary from the information above. Your API key is sent in the request header.</li>
-  </ul>
-  <p>Nothing is sent to Gemini for private or inaccessible repositories.</p>
+  <div class="Box">
+    <div class="Box-header"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></svg>개인정보 처리방침</div>
+    <div class="markdown-body">
+      <h2>수집하는 정보</h2>
+      <p>이 확장은 사용자의 개인정보를 수집하지 않습니다. 개발자가 운영하는 서버가 없고, 분석 도구나 로그 수집도 없습니다.</p>
 
-  <h2>Gemini free tier</h2>
-  <p>On the Gemini API free tier, what you send (such as public READMEs) may be used to improve Google products. See Google's Gemini API terms for details.</p>
+      <h2>브라우저에 저장하는 정보</h2>
+      <ul>
+        <li><strong>Gemini API 키</strong>: 사용자가 입력한 키를 <code>chrome.storage.local</code>에 저장합니다. 다른 기기와 동기화하지 않으며, Google Gemini API 요청에만 사용합니다.</li>
+        <li><strong>모델·언어 설정</strong>과 <strong>요약 결과</strong>: 같은 레포를 다시 요약하지 않도록 요약 결과를 최대 7일간 저장합니다. 설정 화면에서 언제든 지울 수 있습니다.</li>
+      </ul>
 
-  <h2>Contact</h2>
-  <p>Please open an issue in this project's GitHub repository.</p>
+      <h2>외부로 보내는 정보</h2>
+      <p>사용자가 요약 버튼을 누르거나 버튼 위에 마우스를 잠시 올린 <strong>공개 레포</strong>에 대해서만, 아래 두 곳으로 요청을 보냅니다. 마우스를 올렸을 때는 빠른 응답을 위해 GitHub에서 README만 미리 받아 두고, Gemini에는 버튼을 눌렀을 때만 보냅니다.</p>
+      <ul>
+        <li><code>api.github.com</code>: 레포 설명·토픽·주 언어와 README를 가져옵니다.</li>
+        <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): 위 정보로 요약을 만듭니다. 이때 사용자의 API 키가 요청 헤더에 담깁니다.</li>
+      </ul>
+      <p>비공개이거나 접근할 수 없는 레포는 어떤 정보도 Gemini로 보내지 않습니다.</p>
+
+      <h2>Google Gemini 무료 티어 안내</h2>
+      <div class="markdown-alert">
+        <p class="markdown-alert-title"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>참고</p>
+        <p>Gemini API 무료 티어를 사용하는 경우, 보낸 내용(공개 README 등)이 Google의 서비스 개선에 사용될 수 있습니다. 자세한 내용은 Google의 Gemini API 약관을 확인해 주세요.</p>
+      </div>
+
+      <h2>문의</h2>
+      <p>이 프로젝트 <a href="https://github.com/wnduqrla/RepoBrief/issues" target="_blank" rel="noopener">GitHub 저장소</a>의 Issues로 문의해 주세요.</p>
+    </div>
+  </div>
+</article>
+
 </main>
+<!-- 확장 페이지 CSP가 인라인 스크립트를 막으므로 별도 파일로 둔다. -->
+<script src="privacy.js"></script>
 </body>
 </html>

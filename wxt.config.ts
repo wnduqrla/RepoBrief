@@ -12,12 +12,12 @@ export default defineConfig({
     host_permissions: ['https://api.github.com/*', 'https://generativelanguage.googleapis.com/*'],
   },
   hooks: {
-    // 설정 화면의 "개인정보 처리방침" 링크용. 원본은 docs/privacy/index.html 하나만 유지한다.
+    // 설정 화면의 "개인정보 처리방침" 링크용. 원본은 docs/privacy/ 하나만 유지한다.
     'build:publicAssets': (wxt, files) => {
-      files.push({
-        absoluteSrc: resolve(wxt.config.root, 'docs/privacy/index.html'),
-        relativeDest: 'privacy.html',
-      });
+      files.push(
+        { absoluteSrc: resolve(wxt.config.root, 'docs/privacy/index.html'), relativeDest: 'privacy.html' },
+        { absoluteSrc: resolve(wxt.config.root, 'docs/privacy/privacy.js'), relativeDest: 'privacy.js' },
+      );
     },
   },
 });

@@ -13,7 +13,7 @@
 
 ## 설치
 
-1. 크롬 웹스토어에서 RepoBrief를 설치해요. *(심사 후 링크 추가)*
+1. [크롬 웹스토어](https://chromewebstore.google.com/detail/ocifgdhheoflooohcgokjlafnjnglanc)에서 RepoBrief를 설치해요.
 2. [Google AI Studio](https://aistudio.google.com/apikey)에서 Gemini API 키를 무료로 발급받아요.
 3. 자동으로 열리는 설정 화면에 붙여넣고 **연결 테스트 후 저장**을 눌러요.
 

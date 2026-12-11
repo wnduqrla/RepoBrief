@@ -22,7 +22,7 @@
 ## 개인정보
 
 - API 키는 이 브라우저에만 저장되고, Google Gemini에만 보내요.
-- 공개 레포만 요약해요. 설명·토픽·README를 `api.github.com`과 Gemini로만 보내고, 서버나 분석 도구는 없어요.
+- 공개 레포만 요약해요. 메타데이터는 `api.github.com`, README는 `raw.githubusercontent.com`에서 가져와 Gemini로 보내고, 서버나 분석 도구는 없어요.
 - Gemini 무료 티어에서는 요청 내용이 Google 서비스 개선에 쓰일 수 있어요. [개인정보 처리방침](https://wnduqrla.github.io/RepoBrief/privacy/?lang=ko)
 
 ## 라이선스

@@ -137,7 +137,8 @@
       <h2>What is sent</h2>
       <p>Requests are sent only for <strong>public repositories</strong> whose Summarize button you click or briefly hover. On hover, only the README is prefetched from GitHub; Gemini is called only when you click.</p>
       <ul>
-        <li><code>api.github.com</code>: the repository description, topics, primary language, and README.</li>
+        <li><code>api.github.com</code>: the repository description, topics, primary language, and default branch.</li>
+        <li><code>raw.githubusercontent.com</code>: the README for the repository's default branch.</li>
         <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): creates the summary from the information above. Your API key is sent in the request header.</li>
       </ul>
       <p>Nothing is sent to Gemini for private or inaccessible repositories.</p>
@@ -176,9 +177,10 @@
       </ul>
 
       <h2>외부로 보내는 정보</h2>
-      <p>사용자가 요약 버튼을 누르거나 버튼 위에 마우스를 잠시 올린 <strong>공개 레포</strong>에 대해서만, 아래 두 곳으로 요청을 보냅니다. 마우스를 올렸을 때는 빠른 응답을 위해 GitHub에서 README만 미리 받아 두고, Gemini에는 버튼을 눌렀을 때만 보냅니다.</p>
+      <p>사용자가 요약 버튼을 누르거나 버튼 위에 마우스를 잠시 올린 <strong>공개 레포</strong>에 대해서만, 아래 서비스로 요청을 보냅니다. 마우스를 올렸을 때는 빠른 응답을 위해 GitHub에서 README만 미리 받아 두고, Gemini에는 버튼을 눌렀을 때만 보냅니다.</p>
       <ul>
-        <li><code>api.github.com</code>: 레포 설명·토픽·주 언어와 README를 가져옵니다.</li>
+        <li><code>api.github.com</code>: 레포 설명·토픽·주 언어와 기본 브랜치를 가져옵니다.</li>
+        <li><code>raw.githubusercontent.com</code>: 레포 기본 브랜치의 README를 가져옵니다.</li>
         <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): 위 정보로 요약을 만듭니다. 이때 사용자의 API 키가 요청 헤더에 담깁니다.</li>
       </ul>
       <p>비공개이거나 접근할 수 없는 레포는 어떤 정보도 Gemini로 보내지 않습니다.</p>

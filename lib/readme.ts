@@ -1,4 +1,5 @@
 import { SummarizeError } from './errors';
+import { getCachedRepoContext, setCachedRepoContext } from './cache';
 import type { RepoContext, RepoRef } from './types';
 
 export const README_MAX_CHARS = 8000;
@@ -98,7 +99,13 @@ export function createRepoContextLoader(fetchFn: typeof fetch = fetch): {
     const key = `${ref.owner}/${ref.name}`.toLowerCase();
     let p = memo.get(key);
     if (!p) {
-      p = fetchRepoContext(ref, fetchFn);
+      p = (async () => {
+        const cached = await getCachedRepoContext(ref).catch(() => null);
+        if (cached) return cached;
+        const context = await fetchRepoContext(ref, fetchFn);
+        await setCachedRepoContext(ref, context).catch(() => {});
+        return context;
+      })();
       memo.set(key, p);
       p.catch(() => memo.delete(key));
     }

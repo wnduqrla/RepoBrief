@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { cleanReadme, createRepoContextLoader, fetchRepoContext } from '@/lib/readme';
 
 const ref = { owner: 'o', name: 'r' };
@@ -100,11 +101,22 @@ describe('fetchRepoContext', () => {
 });
 
 describe('createRepoContextLoader', () => {
+  beforeEach(() => fakeBrowser.reset());
+
   it('같은 레포를 한 번만 가져온다(대소문자 무시)', async () => {
     const f = fakeFetch(() => json({ description: 'd' }), () => new Response('readme'));
     const loader = createRepoContextLoader(f as unknown as typeof fetch);
     loader.prefetch(ref);
     await loader.load({ owner: 'O', name: 'R' });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('다른 loader에서도 성공한 컨텍스트를 재사용한다', async () => {
+    const f = fakeFetch(() => json({ description: 'd' }), () => new Response('readme'));
+    const firstLoader = createRepoContextLoader(f as unknown as typeof fetch);
+    await firstLoader.load(ref);
+    const secondLoader = createRepoContextLoader(f as unknown as typeof fetch);
+    await secondLoader.load(ref);
     expect(f).toHaveBeenCalledTimes(2);
   });
 

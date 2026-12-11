@@ -17,15 +17,23 @@ export function checkSubject(subject: string): string | null {
   return `expected "<type>: <description>" (no scope) with type one of ${COMMIT_TYPES.join(', ')}`;
 }
 
+export function getCommitSubjects(base: string, head: string, cwd = process.cwd()): string[] {
+  return execFileSync(
+    'git',
+    ['log', '--no-merges', '--diff-filter=ACDMRTUXB', '--format=%s', `${base}..${head}`],
+    { cwd, encoding: 'utf8' },
+  )
+    .split('\n')
+    .filter(Boolean);
+}
+
 function main(): void {
   const [base, head] = process.argv.slice(2);
   if (!base || !head) {
     console.error('usage: node scripts/commit-lint.ts <base-sha> <head-sha>');
     process.exit(2);
   }
-  const subjects = execFileSync('git', ['log', '--no-merges', '--format=%s', `${base}..${head}`], { encoding: 'utf8' })
-    .split('\n')
-    .filter(Boolean);
+  const subjects = getCommitSubjects(base, head);
 
   const failures = subjects.flatMap((s) => {
     const reason = checkSubject(s);

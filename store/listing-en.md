@@ -30,7 +30,7 @@ How to use
 Developer Tools
 
 ## Permission justifications
-- `storage`: saves your Gemini API key, model and language settings, and summaries (7 days) in your browser.
+- `storage`: saves your Gemini API key, model and language settings, summaries (7 days), and public repository context (24 hours) in your browser.
 - `https://api.github.com/*`: fetches the description and README of the public repository you summarize.
 - `https://generativelanguage.googleapis.com/*`: sends the summary request to the Google Gemini API with your key.
 - Content script on `https://github.com/*`: shows the Summarize button and summary box on Trending and the feed.

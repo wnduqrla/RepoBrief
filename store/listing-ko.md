@@ -29,7 +29,7 @@ RepoBrief는 각 레포의 Star 버튼 옆에 "요약" 버튼을 붙여요. 누�
 개발자 도구
 
 ## 권한 사용 이유
-- `storage`: Gemini API 키, 모델 설정, 요약 결과(7일)를 브라우저에 저장합니다.
+- `storage`: Gemini API 키, 모델 설정, 요약 결과(7일), 공개 레포 정보(24시간)를 브라우저에 저장합니다.
 - `https://api.github.com/*`: 요약할 공개 레포의 설명과 README를 가져옵니다.
 - `https://generativelanguage.googleapis.com/*`: 사용자의 키로 Google Gemini API에 요약을 요청합니다.
 - 콘텐츠 스크립트 `https://github.com/*`: 트렌딩·피드 화면에 요약 버튼과 요약 박스를 표시합니다.

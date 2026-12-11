@@ -7,9 +7,10 @@ import type { RepoTarget } from '@/lib/github-dom';
 import { DEFAULT_MODEL } from '@/lib/models';
 import { UI_TAGS } from '@/lib/selectors';
 import type { Locale } from '@/lib/i18n';
-import { getLocale, languageItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, getLocale, languageItem, modelItem } from '@/lib/settings';
 import { SUMMARIZE_PORT, type BgMessage, type ModelId } from '@/lib/types';
 import { createSummaryController, type PortLike } from './controller';
+import { autoSummarizeWhenVisible } from './auto-summarize';
 
 const HOVER_INTENT_MS = 200;
 
@@ -78,4 +79,14 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): P
     },
   });
   buttonUi.mount();
+
+  if (target.kind === 'feed') {
+    ctx.onInvalidated(
+      autoSummarizeWhenVisible(
+        target.panelHost,
+        async () => Boolean(await apiKeyItem.getValue()),
+        controller.toggle,
+      ),
+    );
+  }
 }

@@ -45,6 +45,8 @@ export function cleanReadme(markdown: string, maxChars: number = README_MAX_CHAR
 }
 
 const API = 'https://api.github.com/repos';
+const RAW = 'https://raw.githubusercontent.com';
+const README_FILES = ['README.md', 'README.MD', 'README.markdown', 'README.rst', 'README.txt', 'README'] as const;
 
 function rateLimitError(res: Response): SummarizeError | null {
   if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
@@ -58,26 +60,46 @@ function rateLimitError(res: Response): SummarizeError | null {
 }
 
 export async function fetchRepoContext(ref: RepoRef, fetchFn: typeof fetch = fetch): Promise<RepoContext> {
-  const base = `${API}/${ref.owner}/${ref.name}`;
+  const base = `${API}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}`;
   let repoRes: Response;
-  let readmeRes: Response;
   try {
-    [repoRes, readmeRes] = await Promise.all([
-      fetchFn(base, { headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } }),
-      fetchFn(`${base}/readme`, { headers: { Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' } }),
-    ]);
+    repoRes = await fetchFn(base, {
+      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
   } catch (e) {
     if (e instanceof TypeError) throw new SummarizeError('network');
     throw e;
   }
 
-  const limited = rateLimitError(repoRes) ?? rateLimitError(readmeRes);
+  const limited = rateLimitError(repoRes);
   if (limited) throw limited;
   if (repoRes.status === 404) throw new SummarizeError('private');
   if (!repoRes.ok) throw new SummarizeError('unknown');
 
-  const repo = (await repoRes.json()) as { description?: string | null; topics?: string[]; language?: string | null };
-  const readme = readmeRes.ok ? cleanReadme(await readmeRes.text()) : '';
+  const repo = (await repoRes.json()) as {
+    description?: string | null;
+    topics?: string[];
+    language?: string | null;
+    default_branch?: string;
+  };
+  let readme = '';
+  if (repo.default_branch) {
+    const branch = repo.default_branch.split('/').map(encodeURIComponent).join('/');
+    const readmeBase = `${RAW}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}/${branch}`;
+    try {
+      for (const file of README_FILES) {
+        const readmeRes = await fetchFn(`${readmeBase}/${file}`);
+        if (readmeRes.ok) {
+          readme = cleanReadme(await readmeRes.text());
+          break;
+        }
+        if (readmeRes.status !== 404) break;
+      }
+    } catch (e) {
+      if (e instanceof TypeError) throw new SummarizeError('network');
+      throw e;
+    }
+  }
 
   return {
     ref,

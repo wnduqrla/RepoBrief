@@ -22,7 +22,7 @@ Then click **✦ Summarize** next to Star on [Trending](https://github.com/trend
 ## Privacy
 
 - Your API key stays in this browser and is only sent to Google Gemini.
-- Only public repos are summarized: their description, topics, and README go to `api.github.com` and Gemini. No server, no analytics.
+- Only public repos are summarized: metadata comes from `api.github.com`, README text from `raw.githubusercontent.com`, and both are sent to Gemini. No server, no analytics.
 - On the Gemini free tier, requests may be used to improve Google products. [Privacy policy](https://wnduqrla.github.io/RepoBrief/privacy/?lang=en)
 
 ## License

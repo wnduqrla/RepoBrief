@@ -34,7 +34,7 @@ Developer Tools
 - `https://raw.githubusercontent.com/*`: fetches the README of the public repository you summarize without using the REST API quota.
 - `https://api.github.com/*`: fetches the repository's metadata only when its README cannot be found.
 - `https://generativelanguage.googleapis.com/*`: sends the summary request to the Google Gemini API with your key.
-- Content script on `https://github.com/*`: shows the Summarize button and summary box on Trending and the feed.
+- Content script on `https://github.com/*`: shows the Summarize button and summary box on Trending and the feed, and reads the description and language from the card.
 
 ## Single purpose
 Summarizes GitHub repositories in three lines (problem, solution, audience) inside GitHub pages.

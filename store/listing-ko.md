@@ -33,7 +33,7 @@ RepoBrief는 각 레포의 Star 버튼 옆에 "요약" 버튼을 붙여요. 누�
 - `https://raw.githubusercontent.com/*`: REST API 요청 한도를 사용하지 않고 요약할 공개 레포의 README를 가져옵니다.
 - `https://api.github.com/*`: README를 찾지 못할 때만 레포의 메타데이터를 가져옵니다.
 - `https://generativelanguage.googleapis.com/*`: 사용자의 키로 Google Gemini API에 요약을 요청합니다.
-- 콘텐츠 스크립트 `https://github.com/*`: 트렌딩·피드 화면에 요약 버튼과 요약 박스를 표시합니다.
+- 콘텐츠 스크립트 `https://github.com/*`: 트렌딩·피드 화면에 요약 버튼과 요약 박스를 표시하고, 카드의 설명과 언어를 읽습니다.
 
 ## 단일 목적 설명
 GitHub 레포를 한국어 세 줄(문제·해결·대상)로 요약해 GitHub 화면 안에 보여줍니다.

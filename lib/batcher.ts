@@ -68,10 +68,10 @@ const closedOnly = (blocks: Map<string, RepoBlock>) => new Map([...blocks].filte
 const isRateLimit = (e: unknown): e is SummarizeError =>
   e instanceof SummarizeError && (e.kind === 'rate-limited' || e.kind === 'github-rate-limited');
 
-/** 받는 중인 마지막 줄이 구분줄(`=== o/r ===`)의 앞부분일 수 있으면 그 줄이 끝날 때까지 나누지 않는다. */
+/** 받는 중인 마지막 줄이 구분줄(`=== o/r ===`, `### === o/r ===`)의 앞부분일 수 있으면 그 줄이 끝날 때까지 나누지 않는다. */
 function settledText(text: string): string {
   const lineStart = text.lastIndexOf('\n') + 1;
-  return /^[\s*]*=|^[\s*]*$/.test(text.slice(lineStart)) ? text.slice(0, lineStart) : text;
+  return /^[\s*#]*=|^[\s*#]*$/.test(text.slice(lineStart)) ? text.slice(0, lineStart) : text;
 }
 
 export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): void } {
@@ -123,7 +123,8 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
     for (const entry of [...queue]) {
       dropAuto(entry, e);
       if (entry.listeners.size) continue;
-      queue.splice(queue.indexOf(entry), 1);
+      const i = queue.indexOf(entry);
+      if (i >= 0) queue.splice(i, 1);
       entries.delete(entry.key);
     }
     pump();
@@ -148,7 +149,8 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
     const batch = entry.batch;
     if (!batch) {
       // 아직 대기 중이면 묶음에서 뺀다.
-      queue.splice(queue.indexOf(entry), 1);
+      const i = queue.indexOf(entry);
+      if (i >= 0) queue.splice(i, 1);
       entries.delete(entry.key);
       pump();
       return;

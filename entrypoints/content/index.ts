@@ -13,24 +13,24 @@ const VISIBLE_RATIO = 0.1;
  * GitHub의 SPA 이동·Turbo 복원으로 문서에서 빠진 카드는 `prune`에서 관찰을 끝내 콜백을 붙잡지 않는다.
  */
 function createVisibilityWatcher(): VisibilityWatcher & { prune(): void; disconnect(): void } {
-  const callbacks = new Map<Element, (visible: boolean) => void>();
+  const callbacks = new Map<Element, { cb: (visible: boolean) => void; onRemoved?: () => void }>();
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) callbacks.get(e.target)?.(e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO);
+      for (const e of entries) callbacks.get(e.target)?.cb(e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO);
     },
     { threshold: VISIBLE_RATIO },
   );
   return {
-    watch(el, cb) {
-      callbacks.set(el, cb);
+    watch(el, cb, onRemoved) {
+      callbacks.set(el, { cb, onRemoved });
       observer.observe(el);
     },
     prune() {
-      for (const [el, cb] of callbacks) {
+      for (const [el, { onRemoved }] of callbacks) {
         if (el.isConnected) continue;
         observer.unobserve(el);
         callbacks.delete(el);
-        cb(false);
+        onRemoved?.();
       }
     },
     disconnect() {

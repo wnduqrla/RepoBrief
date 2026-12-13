@@ -87,5 +87,6 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget, au
   buttonUi.mount();
 
   // 박스와 버튼이 붙은 뒤에 등록해야 자동으로 열 때 펼쳐진 상태가 화면에 그대로 보인다.
-  auto.register(key, target.panelHost, () => controller.open({ auto: true }));
+  // GitHub 안에서 페이지를 옮겨 카드가 사라지면 진행 중인 요청을 끊는다.
+  auto.register(key, target.panelHost, () => controller.open({ auto: true }), controller.dispose);
 }

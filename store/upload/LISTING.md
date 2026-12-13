@@ -77,7 +77,7 @@ RepoBrief는 각 레포의 Star 버튼 옆에 "요약" 버튼을 붙여요. 한 
 
 ### 전용 목적 설명
 ```
-RepoBrief summarizes GitHub repositories in three lines (problem, solution, audience) directly on GitHub Trending and the GitHub feed. When the user clicks the Summarize button next to a repository's Star button, it fetches that public repository's description and README and asks the Google Gemini API, using the user's own API key, for a short summary shown inline on the page.
+RepoBrief summarizes GitHub repositories in three lines (problem, solution, audience) directly on GitHub Trending and the GitHub feed. When the user clicks the Summarize button next to a repository's Star button, it reads the description and language shown on the card, fetches the repository's README, and asks the Google Gemini API, using the user's own API key, for a short summary shown inline on the page.
 ```
 
 ### storage 사용 근거

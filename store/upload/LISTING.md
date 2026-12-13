@@ -97,7 +97,7 @@ No other sites are accessed.
 ```
 
 ### 사용자 데이터 사용
-- 체크: 인증 정보 (사용자의 Gemini API 키를 저장하고 Gemini 요청에 담음)
+- 체크: 인증 정보 (Gemini API 키와 선택 입력한 GitHub 토큰을 저장하고 각각 Gemini·api.github.com 요청에 담음)
 - 체크: 웹사이트 콘텐츠 (사용자가 고른 레포의 README·설명을 Gemini로 보냄)
 - 나머지 7개: 체크하지 않음
 - 아래 확인 3개: 모두 체크

@@ -89,7 +89,7 @@ Stores the user's own Gemini API key, the selected model and language, and cache
 ```
 https://github.com/* (content script): adds the Summarize button next to Star, reads the description and primary language shown on the card, and shows the summary panel on GitHub Trending and the feed.
 https://raw.githubusercontent.com/*: fetches the README of the repository the user chooses to summarize.
-https://api.github.com/*: fetches the repository description, topics and primary language only when no README is found.
+https://api.github.com/*: fetches the repository description, topics and primary language only when no README is found or the card shows no description or language.
 https://generativelanguage.googleapis.com/*: sends that repository information to the Google Gemini API with the user's own API key to generate the summary.
 No other sites are accessed.
 ```

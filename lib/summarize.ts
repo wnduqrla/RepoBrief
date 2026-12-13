@@ -3,7 +3,7 @@ import { SummarizeError } from './errors';
 import type { Locale } from './i18n';
 import { buildRequestBody, type GeminiRequestBody } from './prompt';
 import { isCompleteSummary, parseSections } from './sections';
-import type { ModelId, RepoContext, RepoHint, RepoRef, SummarizeEvent } from './types';
+import type { ModelId, RepoContext, RepoHint, RepoRef, Summary, SummarizeEvent } from './types';
 
 /** 요약 한 번에 허용하는 최대 시간. 넘으면 network 오류로 끝낸다. */
 export const SUMMARIZE_TIMEOUT_MS = 30_000;
@@ -12,7 +12,7 @@ export const SUMMARIZE_TIMEOUT_MS = 30_000;
 export const BUSY_RETRY_DELAYS_MS = [1000, 2000];
 
 /** signal이 abort되면 기다리던 promise를 버리고 AbortError로 끝낸다(응답이 오지 않는 요청 대비). */
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
     const onAbort = () => reject(new DOMException('aborted', 'AbortError'));
@@ -30,7 +30,7 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
     const t = setTimeout(() => {
@@ -43,6 +43,25 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     };
     signal.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+/** 형식이 빠진 요약의 진단 정보. 어떤 항목이 빠졌는지와 글자 수를 남긴다. */
+export function parseFailure(parsed: Partial<Summary>, text: string): SummarizeEvent {
+  const missing = (['problem', 'solution', 'audience'] as const).filter((k) => !parsed[k]);
+  return { type: 'error', kind: 'unknown', detail: `parse: missing ${missing.join(',')} (len ${text.length})` };
+}
+
+/** 던져진 오류를 사용자에게 보낼 error 이벤트로 바꾼다. */
+export function toErrorEvent(e: unknown): SummarizeEvent {
+  if (e instanceof SummarizeError) {
+    return {
+      type: 'error',
+      kind: e.kind,
+      ...(e.retryAfterSec !== undefined && { retryAfterSec: e.retryAfterSec }),
+      ...(e.detail && { detail: e.detail }),
+    };
+  }
+  return { type: 'error', kind: 'unknown', detail: String(e).slice(0, 200) };
 }
 
 export interface SummarizeDeps {
@@ -123,10 +142,7 @@ export async function summarize(
     if (stopped()) throw new DOMException('stopped', 'AbortError');
 
     const parsed = parseSections(text);
-    if (!isCompleteSummary(parsed)) {
-      const missing = (['problem', 'solution', 'audience'] as const).filter((k) => !parsed[k]);
-      return send({ type: 'error', kind: 'unknown', detail: `parse: missing ${missing.join(',')} (len ${text.length})` });
-    }
+    if (!isCompleteSummary(parsed)) return send(parseFailure(parsed, text));
 
     await deps.setCached(ref, { summary: parsed, model, locale, lowInfo: ctx.lowInfo, createdAt: deps.now() });
     send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
@@ -136,16 +152,7 @@ export async function summarize(
       const where = stage === 'gemini-stream' ? `${stage} (${text.length} chars)` : stage;
       return send({ type: 'error', kind: 'network', detail: `timeout ${SUMMARIZE_TIMEOUT_MS}ms at ${where}` });
     }
-    if (e instanceof SummarizeError) {
-      send({
-        type: 'error',
-        kind: e.kind,
-        ...(e.retryAfterSec !== undefined && { retryAfterSec: e.retryAfterSec }),
-        ...(e.detail && { detail: e.detail }),
-      });
-      return;
-    }
-    send({ type: 'error', kind: 'unknown', detail: String(e).slice(0, 200) });
+    send(toErrorEvent(e));
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', onOuterAbort);

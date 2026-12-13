@@ -62,7 +62,7 @@ function renderText() {
   const keyLabel = keyInput.type === 'text' ? m.hideKey : m.showKey;
   toggleKey.setAttribute('aria-label', keyLabel);
   toggleKey.title = keyLabel;
-  const tokenLabel = tokenInput.type === 'text' ? m.hideKey : m.showKey;
+  const tokenLabel = tokenInput.type === 'text' ? m.hideToken : m.showToken;
   toggleToken.setAttribute('aria-label', tokenLabel);
   toggleToken.title = tokenLabel;
   languageSelect.value = locale;
@@ -160,13 +160,16 @@ function renderTokenSave() {
 function showTokenResult(result: typeof tokenResult) {
   tokenResult = result;
   const failed = Boolean(result && !result.ok);
-  const saved = result?.ok === true && result.limit !== null;
+  const saved = result?.ok === true;
   tokenWrap.classList.toggle('invalid', failed);
   $('tokenErr').hidden = !failed;
   $('tokenHint').hidden = failed;
   $('tokenOk').hidden = !saved;
   if (result && !result.ok) $('tokenErrMsg').textContent = result.message;
-  if (result?.ok && result.limit !== null) $('tokenOk').textContent = messages(locale).options.tokenSaved(result.limit);
+  if (result?.ok) {
+    const o = messages(locale).options;
+    $('tokenOk').textContent = result.limit === null ? o.tokenRemoved : o.tokenSaved(result.limit);
+  }
 }
 
 async function refreshCacheCount() {

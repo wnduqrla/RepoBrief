@@ -53,6 +53,9 @@ export interface Messages {
     tokenHint: string;
     tokenSave: string;
     tokenSaved(limit: number): string;
+    tokenRemoved: string;
+    showToken: string;
+    hideToken: string;
     tokenInvalid: string;
     getToken: string;
     languageSection: string;
@@ -136,7 +139,10 @@ const ko: Messages = {
     tokenSection: 'GitHub 토큰 (선택)',
     tokenHint: '넣으면 GitHub 요청 한도가 시간당 60회에서 5,000회로 늘어요. 공개 저장소 읽기 전용 토큰이면 충분해요.',
     tokenSave: '토큰 확인 후 저장',
-    tokenSaved: (limit) => `저장했어요 · 시간당 ${limit}회`,
+    tokenSaved: (limit) => `저장했어요 · 시간당 ${limit.toLocaleString('ko-KR')}회`,
+    tokenRemoved: '토큰을 지웠어요.',
+    showToken: '토큰 보기',
+    hideToken: '토큰 숨기기',
     tokenInvalid: '토큰이 올바르지 않아요.',
     getToken: '토큰 만들기',
     languageSection: '언어',
@@ -221,7 +227,10 @@ const en: Messages = {
     tokenSection: 'GitHub token (optional)',
     tokenHint: 'Raises the GitHub limit from 60 to 5,000 requests per hour. A read-only token for public repositories is enough.',
     tokenSave: 'Check & save token',
-    tokenSaved: (limit) => `Saved · ${limit} requests/hour`,
+    tokenSaved: (limit) => `Saved · ${limit.toLocaleString('en-US')} requests/hour`,
+    tokenRemoved: 'Token removed.',
+    showToken: 'Show token',
+    hideToken: 'Hide token',
     tokenInvalid: "This token isn't valid.",
     getToken: 'Create a token',
     languageSection: 'Language',

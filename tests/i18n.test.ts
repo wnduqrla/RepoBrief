@@ -64,9 +64,13 @@ describe('i18n', () => {
   it('GitHub 토큰 문구가 ko·en에 있다', () => {
     for (const l of ['ko', 'en'] as const) {
       const o = messages(l).options;
-      for (const k of ['tokenSection', 'tokenHint', 'tokenSave', 'tokenInvalid', 'getToken'] as const) expect(o[k]).toBeTruthy();
-      expect(o.tokenSaved(5000)).toContain('5000');
+      for (const k of ['tokenSection', 'tokenHint', 'tokenSave', 'tokenInvalid', 'getToken', 'tokenRemoved', 'showToken', 'hideToken'] as const) expect(o[k]).toBeTruthy();
+      expect(o.tokenSaved(5000)).toContain('5,000');
     }
+    expect(messages('ko').options.tokenRemoved).toBe('토큰을 지웠어요.');
+    expect(messages('en').options.tokenRemoved).toBe('Token removed.');
+    expect(messages('ko').options.showToken).toBe('토큰 보기');
+    expect(messages('en').options.hideToken).toBe('Hide token');
     expect(messages('en').options.tokenInvalid).toBe("This token isn't valid.");
   });
 });

@@ -245,6 +245,16 @@ describe('fetchRepoContext 토큰', () => {
     expect(authOf(apiCalls[1]![1])).toBeUndefined();
   });
 
+  it('토큰이 있어도 private: true면 private', async () => {
+    const f = spy(() => json({ private: true, description: 'd' }));
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch, {}, 'ghp_abc')).rejects.toMatchObject({ kind: 'private' });
+  });
+
+  it('토큰이 있어도 404면 private', async () => {
+    const f = spy(() => new Response('', { status: 404 }));
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch, {}, 'ghp_abc')).rejects.toMatchObject({ kind: 'private' });
+  });
+
   it('loader는 로드할 때마다 토큰을 읽는다', async () => {
     fakeBrowser.reset();
     const f = spy(() => json({ description: 'd' }));

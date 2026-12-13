@@ -30,4 +30,11 @@ describe('testGithubToken', () => {
     const f = vi.fn(async () => new Response('', { status: 500 }));
     expect(await testGithubToken('t', asFetch(f))).toEqual({ ok: false, kind: 'unknown' });
   });
+
+  it('ASCII가 아닌 토큰은 요청 없이 invalid-key', async () => {
+    const f = vi.fn(async () => new Response('{}'));
+    expect(await testGithubToken('토큰ghp_x', asFetch(f))).toEqual({ ok: false, kind: 'invalid-key' });
+    expect(await testGithubToken('ghp x', asFetch(f))).toEqual({ ok: false, kind: 'invalid-key' });
+    expect(f).not.toHaveBeenCalled();
+  });
 });

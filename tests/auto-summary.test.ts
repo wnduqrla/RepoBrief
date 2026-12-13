@@ -156,6 +156,24 @@ describe('createAutoSummary', () => {
     expect(b.open).toHaveBeenCalledOnce();
   });
 
+  it('자동 상자가 잘못된 키 오류를 받으면 자동 요약을 멈춘다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('x/y');
+    a.show();
+    auto.invalidKey();
+    b.show();
+    a.hide();
+    a.show();
+    expect(timers).toHaveLength(0);
+    // 오류를 보여 주는 카드는 기억에 남아 다시 열지 않는다
+    expect(a.open).toHaveBeenCalledOnce();
+    expect(b.open).not.toHaveBeenCalled();
+    auto.enabledChanged();
+    expect(a.open).toHaveBeenCalledOnce();
+    expect(b.open).toHaveBeenCalledOnce();
+  });
+
   it('사용자가 직접 연 레포는 재개 때 다시 열지 않는다', () => {
     const { auto, card, timers } = setup();
     const a = card('o/r');

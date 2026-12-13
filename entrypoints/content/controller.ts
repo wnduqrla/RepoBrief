@@ -42,6 +42,8 @@ export function createSummaryController(o: SummaryControllerOptions): {
   toggle(): void;
   /** 닫혀 있을 때만 연다. auto면 화면에 보여서 자동으로 연 요청이다. */
   open(opts?: { auto?: boolean }): void;
+  /** 카드가 사라졌다: 진행 중인 요청을 그리지 않고 끊는다. 끝나지 않은 자동 요청이었으면 true. */
+  dispose(): boolean;
 } {
   let port: PortLike | null = null;
   /** 요청이 진행 중이거나 박스가 펼쳐져 있다 */
@@ -171,6 +173,15 @@ export function createSummaryController(o: SummaryControllerOptions): {
     },
     open(opts) {
       if (!open) start(opts?.auto === true);
+    },
+    dispose() {
+      const unfinishedAuto = port !== null && auto;
+      open = false;
+      auto = sentAuto = false;
+      const p = port;
+      port = null;
+      p?.disconnect();
+      return unfinishedAuto;
     },
   };
 }

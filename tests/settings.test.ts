@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { apiKeyItem, getLocale, languageItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, autoSummaryItem, getLocale, languageItem, modelItem } from '@/lib/settings';
 
 describe('settings', () => {
   beforeEach(() => fakeBrowser.reset());
@@ -24,5 +24,9 @@ describe('settings', () => {
   it('정한 언어가 있으면 그것을 쓴다', async () => {
     await languageItem.setValue('en');
     expect(await getLocale('ko-KR')).toBe('en');
+  });
+
+  it('자동 요약 기본값은 꺼짐', async () => {
+    expect(await autoSummaryItem.getValue()).toBe(false);
   });
 });

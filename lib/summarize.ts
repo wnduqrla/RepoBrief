@@ -1,8 +1,7 @@
 import type { CacheEntry } from './cache';
 import { SummarizeError } from './errors';
 import type { Locale } from './i18n';
-import { buildRequestBody, type GeminiRequestBody } from './prompt';
-import { isCompleteSummary, parseSections } from './sections';
+import type { GeminiRequestBody } from './prompt';
 import type { ModelId, RepoContext, RepoHint, RepoRef, Summary, SummarizeEvent } from './types';
 
 /** 요약 한 번에 허용하는 최대 시간. 넘으면 network 오류로 끝낸다. */
@@ -73,90 +72,6 @@ export interface SummarizeDeps {
   getCached(ref: RepoRef, model: ModelId, locale: Locale): Promise<CacheEntry | null>;
   setCached(ref: RepoRef, entry: CacheEntry): Promise<void>;
   now(): number;
-}
-
-export async function summarize(
-  ref: RepoRef,
-  deps: SummarizeDeps,
-  emit: (e: SummarizeEvent) => void,
-  signal: AbortSignal,
-  hint?: RepoHint,
-): Promise<void> {
-  // 사용자가 접으면(signal) 조용히 끝내고, 시간이 넘으면(timedOut) network 오류로 끝낸다.
-  const inner = new AbortController();
-  const onOuterAbort = () => inner.abort();
-  signal.addEventListener('abort', onOuterAbort);
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    inner.abort();
-  }, SUMMARIZE_TIMEOUT_MS);
-
-  const stopped = () => signal.aborted || timedOut;
-  // 시간 초과 때 어디서 멈췄는지 진단 정보로 남긴다.
-  let stage: 'github' | 'gemini-wait' | 'gemini-stream' | 'retry-wait' = 'github';
-  let text = '';
-  const send = (e: SummarizeEvent) => {
-    if (signal.aborted) return;
-    try {
-      emit(e);
-    } catch {
-      // 상대가 이미 연결을 끊었으면 보낼 곳이 없다.
-    }
-  };
-
-  try {
-    const apiKey = await deps.getApiKey();
-    if (!apiKey) return send({ type: 'error', kind: 'no-key' });
-
-    const model = await deps.getModel();
-    const locale = await deps.getLocale();
-    const cached = await deps.getCached(ref, model, locale);
-    if (cached) {
-      return send({ type: 'done', summary: cached.summary, model, lowInfo: cached.lowInfo, cached: true });
-    }
-
-    const ctx = await untilAborted(deps.loadContext(ref, hint), inner.signal);
-    if (stopped()) throw new DOMException('stopped', 'AbortError');
-    send({ type: 'start', model });
-
-    const body = buildRequestBody([ctx], model, locale);
-    for (let attempt = 0; ; attempt++) {
-      try {
-        stage = 'gemini-wait';
-        for await (const chunk of deps.stream(apiKey, model, body, inner.signal)) {
-          stage = 'gemini-stream';
-          if (stopped()) throw new DOMException('stopped', 'AbortError');
-          text += chunk;
-          send({ type: 'delta', text });
-        }
-        break;
-      } catch (e) {
-        const retryable =
-          e instanceof SummarizeError && e.kind === 'busy' && text === '' && attempt < BUSY_RETRY_DELAYS_MS.length;
-        if (!retryable) throw e;
-        stage = 'retry-wait';
-        await sleep(BUSY_RETRY_DELAYS_MS[attempt]!, inner.signal);
-      }
-    }
-    if (stopped()) throw new DOMException('stopped', 'AbortError');
-
-    const parsed = parseSections(text);
-    if (!isCompleteSummary(parsed)) return send(parseFailure(parsed, text));
-
-    await deps.setCached(ref, { summary: parsed, model, locale, lowInfo: ctx.lowInfo, createdAt: deps.now() });
-    send({ type: 'done', summary: parsed, model, lowInfo: ctx.lowInfo, cached: false });
-  } catch (e) {
-    if (signal.aborted) return;
-    if (timedOut) {
-      const where = stage === 'gemini-stream' ? `${stage} (${text.length} chars)` : stage;
-      return send({ type: 'error', kind: 'network', detail: `timeout ${SUMMARIZE_TIMEOUT_MS}ms at ${where}` });
-    }
-    send(toErrorEvent(e));
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener('abort', onOuterAbort);
-  }
 }
 
 /** 마우스를 올렸을 때 README를 미리 받는다. 키가 없거나 이미 캐시에 있으면 GitHub 요청을 아낀다. */

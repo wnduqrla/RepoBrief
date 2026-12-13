@@ -46,6 +46,9 @@ export interface Messages {
     getKey: string;
     modelSection: string;
     recommended: string;
+    autoSection: string;
+    autoTitle: string;
+    autoHint: string;
     languageSection: string;
     languageCaption: string;
     save: string;
@@ -121,6 +124,9 @@ const ko: Messages = {
     getKey: 'Google AI Studio에서 무료로 발급받기',
     modelSection: '모델',
     recommended: '추천',
+    autoSection: '자동 요약',
+    autoTitle: '피드·트렌딩에서 보이는 레포 자동 요약',
+    autoHint: '화면에 나타난 레포를 버튼 없이 바로 요약해요. 그만큼 Gemini 무료 한도를 더 써요.',
     languageSection: '언어',
     languageCaption: '설정 화면, 요약 버튼, 요약 결과에 모두 적용돼요.',
     save: '연결 테스트 후 저장',
@@ -197,6 +203,9 @@ const en: Messages = {
     getKey: 'Get a free key from Google AI Studio',
     modelSection: 'Model',
     recommended: 'Recommended',
+    autoSection: 'Auto summary',
+    autoTitle: 'Summarize repositories as they appear',
+    autoHint: 'Summarizes repositories on your feed and Trending as they scroll into view. Uses more of your Gemini free limit.',
     languageSection: 'Language',
     languageCaption: 'Applies to this page, the summary button, and summaries.',
     save: 'Test connection & save',

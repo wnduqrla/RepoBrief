@@ -53,4 +53,11 @@ describe('i18n', () => {
     expect(messages('en').options.keyPlaceholder).toBe('Paste your Gemini API key');
     expect(JSON.stringify(MESSAGES)).not.toContain('AIza');
   });
+
+  it('자동 요약 설정 문구가 ko·en 모두 있다', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      const o = messages(locale).options;
+      for (const text of [o.autoSection, o.autoTitle, o.autoHint]) expect(text.trim()).not.toBe('');
+    }
+  });
 });

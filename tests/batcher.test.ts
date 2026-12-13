@@ -663,3 +663,81 @@ describe('batcher 한도 멈춤', () => {
     expect(deps.getCached).toHaveBeenCalledWith(a, MODEL, 'en');
   });
 });
+
+describe('batcher 경계', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('보낼 때 설정 읽기가 멈춰도 시간 제한으로 끝내고 자리를 비운다', async () => {
+    let hang = false;
+    const deps = makeDeps({ getModel: vi.fn(() => (hang ? new Promise<never>(() => {}) : Promise.resolve(MODEL))) });
+    const b = createBatcher(deps);
+    const ja = job(repo(0));
+    b.submit(ja.job);
+    await vi.advanceTimersByTimeAsync(0);
+    hang = true;
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS + batchTimeoutMs(1));
+    expect(ja.events).toEqual([{ type: 'error', kind: 'network', detail: `timeout ${batchTimeoutMs(1)}ms at github` }]);
+
+    hang = false;
+    const jc = job(repo(1));
+    b.submit(jc.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(jc.events.at(-1)).toEqual(doneOf(repo(1)));
+  });
+
+  it('확정 중인 레포의 마지막 요청이 끊겨도 남은 레포를 아무도 기다리지 않으면 Gemini 요청을 abort', async () => {
+    const [a, c] = repos(2) as [RepoRef, RepoRef];
+    const g = gate();
+    const cacheWrite = gate();
+    let geminiSignal: AbortSignal | undefined;
+    const deps = makeDeps({
+      setCached: vi.fn(() => cacheWrite.p),
+      stream: asStream(async function* (_k, _m, _b, signal) {
+        geminiSignal = signal;
+        yield `${separatorLine(a)}\n문제: ${summaryOf(a).problem}\n`;
+        await g.p;
+        yield `해결: ${summaryOf(a).solution}\n대상: ${summaryOf(a).audience}\n${separatorLine(c)}\n`;
+        await untilAbort(signal);
+      }),
+    });
+    const b = createBatcher(deps);
+    const [ja, jc] = [job(a), job(c)];
+    [ja, jc].forEach((j) => b.submit(j.job));
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    jc.ctrl.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(geminiSignal!.aborted).toBe(false);
+
+    // a 블록이 닫혀 캐시에 쓰는 중에 a의 마지막 요청도 끊긴다.
+    g.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.setCached).toHaveBeenCalledWith(a, expect.anything());
+    ja.ctrl.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(geminiSignal!.aborted).toBe(true);
+
+    cacheWrite.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ja.events.some((e) => e.type === 'done')).toBe(false);
+    expect(jc.events.some((e) => e.type === 'error')).toBe(false);
+  });
+
+  it('스트림이 실패해도 그 전에 닫힌 블록은 done', async () => {
+    const [a, c] = repos(2) as [RepoRef, RepoRef];
+    const deps = makeDeps({
+      stream: asStream(async function* () {
+        // 다음 구분줄이 줄바꿈 없이 끝난 채로 실패한다(받는 중에는 구분줄 앞부분일 수 있어 미뤄 둔 줄).
+        yield `${block(a)}${separatorLine(c)}`;
+        throw new SummarizeError('unknown', undefined, 'gemini finish MAX_TOKENS');
+      }),
+    });
+    const b = createBatcher(deps);
+    const [ja, jc] = [job(a), job(c)];
+    [ja, jc].forEach((j) => b.submit(j.job));
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(ja.events.at(-1)).toEqual(doneOf(a));
+    expect(jc.events.at(-1)).toEqual({ type: 'error', kind: 'unknown', detail: 'gemini finish MAX_TOKENS' });
+    expect(deps.setCached).toHaveBeenCalledTimes(1);
+  });
+});

@@ -3,12 +3,14 @@ import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { onHoverIntent } from '@/components/hover-intent';
 import { createSummaryButton } from '@/components/summary-button';
 import { createSummaryPanel } from '@/components/summary-panel';
+import { cacheKey } from '@/lib/cache';
 import type { RepoTarget } from '@/lib/github-dom';
 import { DEFAULT_MODEL } from '@/lib/models';
 import { UI_TAGS } from '@/lib/selectors';
 import type { Locale } from '@/lib/i18n';
 import { getLocale, languageItem, modelItem } from '@/lib/settings';
 import { SUMMARIZE_PORT, type BgMessage, type ModelId } from '@/lib/types';
+import type { AutoSummary } from './auto-summary';
 import { createSummaryController, type PortLike } from './controller';
 
 const HOVER_INTENT_MS = 200;
@@ -32,10 +34,11 @@ export const settingsReady: Promise<void> = Promise.all([modelItem.getValue(), g
 });
 
 /**
- * 레포 항목 하나에 요약 버튼(Star 왼쪽)과 요약 박스(항목 맨 아래)를 붙인다.
+ * 레포 항목 하나에 요약 버튼(Star 왼쪽)과 요약 박스(항목 맨 아래)를 붙이고, 자동 요약에 등록한다.
  * WXT가 Shadow 호스트에 `all: initial !important`를 걸기 때문에, 표시·간격·폭은 모두 Shadow 안의 CSS로 처리한다.
  */
-export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): Promise<void> {
+export async function mountOne(ctx: ContentScriptContext, target: RepoTarget, auto: AutoSummary): Promise<void> {
+  const key = cacheKey(target.ref);
   const panel = createSummaryPanel(target.kind, () => currentLocale);
   let toggle = () => {};
   const button = createSummaryButton(() => toggle(), currentLocale);
@@ -48,6 +51,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): P
     button,
     openOptions: () => send({ type: 'open-options' }),
     getModel: () => currentModel,
+    onPaused: (sec) => auto.paused(key, sec),
   });
   toggle = controller.toggle;
 
@@ -79,4 +83,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): P
     },
   });
   buttonUi.mount();
+
+  // 박스와 버튼이 붙은 뒤에 등록해야 자동으로 열 때 펼쳐진 상태가 화면에 그대로 보인다.
+  auto.register(key, target.panelHost, () => controller.open({ auto: true }));
 }

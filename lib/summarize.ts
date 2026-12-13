@@ -101,7 +101,7 @@ export async function summarize(
     if (stopped()) throw new DOMException('stopped', 'AbortError');
     send({ type: 'start', model });
 
-    const body = buildRequestBody(ctx, model, locale);
+    const body = buildRequestBody([ctx], model, locale);
     for (let attempt = 0; ; attempt++) {
       try {
         stage = 'gemini-wait';

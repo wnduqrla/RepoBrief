@@ -84,14 +84,14 @@ RepoBrief summarizes GitHub repositories in three lines (problem, solution, audi
 
 ### storage 사용 근거
 ```
-Stores the user's own Gemini API key, the selected model and language, the optional auto summary setting, and cached summaries (kept up to 7 days so the same repository is not summarized twice) and a 24-hour cache of repository information in chrome.storage.local. Nothing is synced or sent to a developer server, and the user can clear it from the settings page.
+Stores the user's own Gemini API key, the optional GitHub token, the selected model and language, the optional auto summary setting, and cached summaries (kept up to 7 days so the same repository is not summarized twice) and a 24-hour cache of repository information in chrome.storage.local. The GitHub token is stored only in this browser and sent only to api.github.com. Nothing is synced or sent to a developer server, and the user can clear it from the settings page.
 ```
 
 ### 호스트 권한 사용 근거
 ```
 https://github.com/* (content script): adds the Summarize button next to Star, reads the description and primary language shown on the card, and shows the summary panel on GitHub Trending and the feed.
 https://raw.githubusercontent.com/*: fetches the README of the repository the user chooses to summarize or that auto summary summarizes.
-https://api.github.com/*: fetches the repository description, topics and primary language only when no README is found or the card shows no description or language.
+https://api.github.com/*: fetches the repository description, topics and primary language only when no README is found or the card shows no description or language. If the user adds an optional GitHub token, it is sent only to this host (and checked once on save via api.github.com/rate_limit).
 https://generativelanguage.googleapis.com/*: sends that repository information to the Google Gemini API with the user's own API key to generate the summary, on click or, only if the user enabled auto summary, for repositories visible on screen. Several repositories may be sent in one request.
 No other sites are accessed.
 ```

@@ -131,6 +131,7 @@
       <h2>What is stored in your browser</h2>
       <ul>
         <li><strong>Gemini API key</strong>: stored in <code>chrome.storage.local</code>, never synced to other devices, and used only for Google Gemini API requests.</li>
+        <li><strong>GitHub token</strong> (optional): stored only in this browser (<code>chrome.storage.local</code>), never synced to other devices, and sent only to <code>api.github.com</code>. It is checked once when you save it, through <code>api.github.com/rate_limit</code>, and raises the GitHub limit from 60 to 5,000 requests per hour.</li>
         <li><strong>Model and language settings</strong>, <strong>summaries</strong>, and <strong>public repository context</strong>: summaries are kept for up to 7 days and repository details and README text for up to 24 hours to reduce repeated requests. You can clear them on the settings page.</li>
         <li><strong>Auto summary setting</strong> (<code>local:autoSummary</code>): whether auto summary is on (off by default), stored in <code>chrome.storage.local</code>.</li>
       </ul>
@@ -139,7 +140,7 @@
       <p>Requests start only for repositories whose Summarize button you click or briefly hover, or, only if you turned on auto summary in settings, that appear on your screen on the feed or Trending. On hover, the extension prefetches the README from GitHub (and the repository information from <code>api.github.com</code> when no README is found or the card shows no description or language). Gemini is called when you click Summarize or, only if you turned on auto summary, for repositories that appear on your screen on the feed or Trending. Several repositories may be sent to Gemini in one request (the same data per repository as listed below). The description and primary language shown on the card are read from the GitHub page you are viewing and sent to Gemini together with the README.</p>
       <ul>
         <li><code>raw.githubusercontent.com</code>: the README for the repository's default branch.</li>
-        <li><code>api.github.com</code>: the repository description, topics, and primary language, only when the README cannot be found or the card shows no description or language.</li>
+        <li><code>api.github.com</code>: the repository description, topics, and primary language, only when the README cannot be found or the card shows no description or language. If you added a GitHub token in settings, it is sent in the request header to <code>api.github.com</code> only, and nowhere else.</li>
         <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): creates the summary. What is sent: the repository name, description, topics (if fetched), primary language, and README. Your API key is sent in the request header.</li>
       </ul>
       <p>Nothing about private or inaccessible repositories is sent to Gemini.</p>
@@ -174,6 +175,7 @@
       <h2>브라우저에 저장하는 정보</h2>
       <ul>
         <li><strong>Gemini API 키</strong>: 사용자가 입력한 키를 <code>chrome.storage.local</code>에 저장합니다. 다른 기기와 동기화하지 않으며, Google Gemini API 요청에만 사용합니다.</li>
+        <li><strong>GitHub 토큰</strong>(선택): 이 브라우저에만 저장하며(<code>chrome.storage.local</code>), 다른 기기와 동기화하지 않고 <code>api.github.com</code> 요청에만 사용합니다. 저장할 때 <code>api.github.com/rate_limit</code>으로 한 번 확인하며, GitHub 요청 한도를 시간당 60회에서 5,000회로 늘려 줍니다.</li>
         <li><strong>모델·언어 설정</strong>, <strong>요약 결과</strong>, <strong>공개 레포 정보</strong>: 같은 레포에 대한 반복 요청을 줄이기 위해 요약 결과는 최대 7일, 레포 설명과 README는 최대 24시간 저장합니다. 설정 화면에서 언제든 지울 수 있습니다.</li>
         <li><strong>자동 요약 설정</strong> (<code>local:autoSummary</code>): 자동 요약을 켰는지 여부(기본값은 꺼짐)를 <code>chrome.storage.local</code>에 저장합니다.</li>
       </ul>
@@ -182,7 +184,7 @@
       <p>사용자가 요약 버튼을 누르거나 버튼 위에 마우스를 잠시 올린 레포, 또는 설정에서 자동 요약을 켠 경우에 한해 피드·트렌딩 화면에 나타난 레포에 대해서만 요청을 시작합니다. 마우스를 올렸을 때는 빠른 응답을 위해 GitHub에서 README를 미리 받아 두고(README를 찾지 못하거나 카드에 설명·언어가 없으면 <code>api.github.com</code>에서 레포 정보도 받습니다), Gemini에는 요약 버튼을 눌렀을 때, 또는 자동 요약을 켠 경우에 한해 피드·트렌딩 화면에 나타난 레포에 대해서만 보냅니다. 여러 레포를 한 번의 요청으로 묶어 Gemini에 보낼 수 있으며, 레포마다 보내는 내용은 아래와 같습니다. 카드에 보이는 설명과 주 언어는 사용자가 보고 있는 GitHub 페이지에서 읽어, README와 함께 Gemini로 보냅니다.</p>
       <ul>
         <li><code>raw.githubusercontent.com</code>: 레포 기본 브랜치의 README를 가져옵니다.</li>
-        <li><code>api.github.com</code>: README를 찾지 못하거나 카드에 설명·언어가 없을 때만 레포 설명·토픽·주 언어를 가져옵니다.</li>
+        <li><code>api.github.com</code>: README를 찾지 못하거나 카드에 설명·언어가 없을 때만 레포 설명·토픽·주 언어를 가져옵니다. 설정에 GitHub 토큰을 넣었다면 토큰은 <code>api.github.com</code> 요청 헤더에만 담기고 다른 곳으로는 보내지 않습니다.</li>
         <li><code>generativelanguage.googleapis.com</code> (Google Gemini API): 요약을 만듭니다. 보내는 내용은 레포 이름, 설명, 토픽(가져온 경우), 주 언어, README입니다. 이때 사용자의 API 키가 요청 헤더에 담깁니다.</li>
       </ul>
       <p>비공개이거나 접근할 수 없는 레포에 대한 정보는 Gemini로 보내지 않습니다.</p>

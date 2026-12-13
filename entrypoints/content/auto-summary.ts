@@ -21,16 +21,20 @@ export function createAutoSummary(o: {
   register(key: string, el: Element, open: () => void): void;
   paused(key: string, retryAfterSec?: number): void;
   rateLimited(retryAfterSec: number): void;
+  markOpened(key: string): void;
   enabledChanged(): void;
 } {
   /** 자동으로 연(또는 진행 중인) 레포 */
   const opened = new Set<string>();
   /** 지금 보이는 카드. 안 보이게 되면 빼므로 사라진 카드를 붙잡고 있지 않는다. */
   const visible = new Set<Card>();
+  /** 한도로 멈춰 재개를 기다리는 중. 그동안 새로 보인 카드는 열지 않고, 시각이 되면 한꺼번에 연다. */
   let retryScheduled = false;
+  /** 키가 없어 멈췄다. 설정이 바뀌거나(enabledChanged) 페이지를 새로 열 때까지 열지 않는다. */
+  let stopped = false;
 
   function tryOpen(card: Card) {
-    if (!o.isEnabled() || opened.has(card.key)) return;
+    if (!o.isEnabled() || stopped || retryScheduled || opened.has(card.key)) return;
     opened.add(card.key);
     card.open();
   }
@@ -63,9 +67,10 @@ export function createAutoSummary(o: {
     },
 
     paused(key, retryAfterSec) {
-      // 열지 못했으니 기억에서 뺀다. 재시도 시각이 없으면(키 없음) 다시 보이거나 설정이 바뀔 때까지 기다린다.
+      // 열지 못했으니 기억에서 뺀다. 재시도 시각이 없으면(키 없음) 설정이 바뀔 때까지 멈춘다.
       opened.delete(key);
-      if (retryAfterSec !== undefined) scheduleResume(retryAfterSec);
+      if (retryAfterSec === undefined) stopped = true;
+      else scheduleResume(retryAfterSec);
     },
 
     rateLimited(retryAfterSec) {
@@ -73,7 +78,14 @@ export function createAutoSummary(o: {
       scheduleResume(retryAfterSec);
     },
 
+    /** 사용자가 직접 연 레포. 접어도 자동으로 다시 열지 않는다. */
+    markOpened(key) {
+      opened.add(key);
+    },
+
     enabledChanged() {
+      // 설정을 다시 저장하면 키 없음 멈춤도 풀린다(키 자체는 읽지 않는다).
+      stopped = false;
       if (o.isEnabled()) openVisible();
     },
   };

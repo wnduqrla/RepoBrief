@@ -5,6 +5,7 @@ import {
   BATCH_WINDOW_MS,
   batchTimeoutMs,
   createBatcher,
+  RATE_LIMIT_PAUSE_DEFAULT_SEC,
   type BatchJob,
 } from '@/lib/batcher';
 import type { CacheEntry } from '@/lib/cache';
@@ -52,7 +53,7 @@ function makeDeps(over: Partial<SummarizeDeps> = {}) {
     stream: vi.fn(answer) as unknown as SummarizeDeps['stream'],
     getCached: vi.fn(async () => null),
     setCached: vi.fn(async () => {}),
-    now: () => 1234,
+    now: () => Date.now(),
     ...over,
   };
   return deps;
@@ -73,9 +74,10 @@ const untilAbort = (signal: AbortSignal) =>
     signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
   });
 
-function job(ref: RepoRef, ctrl = new AbortController()) {
+function job(ref: RepoRef, auto = true) {
+  const ctrl = new AbortController();
   const events: SummarizeEvent[] = [];
-  const j: BatchJob = { ref, auto: true, emit: (e) => events.push(e), signal: ctrl.signal };
+  const j: BatchJob = { ref, auto, emit: (e) => events.push(e), signal: ctrl.signal };
   return { job: j, events, ctrl };
 }
 
@@ -307,7 +309,7 @@ describe('batcher', () => {
   it('키가 없으면 no-key', async () => {
     const deps = makeDeps({ getApiKey: vi.fn(async () => '') });
     const b = createBatcher(deps);
-    const j = job(repo(0));
+    const j = job(repo(0), false);
     b.submit(j.job);
     await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
     expect(j.events).toEqual([{ type: 'error', kind: 'no-key' }]);
@@ -493,5 +495,171 @@ describe('batcher', () => {
       detail: `timeout ${batchTimeoutMs(2)}ms at gemini-stream (${chars} chars)`,
     });
     expect(deps.setCached).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('batcher 한도 멈춤', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** 첫 Gemini 요청만 429(retryAfterSec)로 실패하고, 나머지는 정상 */
+  function limitedOnce(retryAfterSec?: number) {
+    let calls = 0;
+    return asStream(async function* (k, m, body) {
+      if (calls++ === 0) throw new SummarizeError('rate-limited', retryAfterSec, 'gemini http 429');
+      yield* answer(k, m, body);
+    });
+  }
+
+  /** 첫 요청을 보내 한도에 걸리게 한다. */
+  async function hitLimit(b: ReturnType<typeof createBatcher>) {
+    const first = job(repo(90));
+    b.submit(first.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    return first;
+  }
+
+  it('멈춤 기본값', () => {
+    expect(RATE_LIMIT_PAUSE_DEFAULT_SEC).toBe(60);
+  });
+
+  it('키가 없으면 자동 요청은 paused(재시도 없음), 수동은 no-key', async () => {
+    // 요청할 때 키가 없는 경우
+    const deps = makeDeps({ getApiKey: vi.fn(async () => '') });
+    const b = createBatcher(deps);
+    const [auto, manual] = [job(repo(0)), job(repo(1), false)];
+    [auto, manual].forEach((j) => b.submit(j.job));
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(auto.events).toEqual([{ type: 'paused' }]);
+    expect(manual.events).toEqual([{ type: 'error', kind: 'no-key' }]);
+    expect(deps.stream).not.toHaveBeenCalled();
+
+    // 보낼 때 키가 지워진 경우: 같은 레포에 붙은 자동·수동 요청도 각자 받는다
+    let key = 'k';
+    const deps2 = makeDeps({ getApiKey: vi.fn(async () => key) });
+    const b2 = createBatcher(deps2);
+    const [auto2, manual2, shared] = [job(repo(0)), job(repo(1), false), job(repo(1))];
+    [auto2, manual2, shared].forEach((j) => b2.submit(j.job));
+    await vi.advanceTimersByTimeAsync(0);
+    key = '';
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(auto2.events).toEqual([{ type: 'paused' }]);
+    expect(manual2.events).toEqual([{ type: 'error', kind: 'no-key' }]);
+    expect(shared.events).toEqual([{ type: 'paused' }]);
+    expect(deps2.loadContext).not.toHaveBeenCalled();
+    expect(deps2.stream).not.toHaveBeenCalled();
+  });
+
+  it('429가 나면 대기 중이던 자동 요청은 paused와 남은 초', async () => {
+    const gates = [gate(), gate()];
+    let calls = 0;
+    const deps = makeDeps({
+      stream: asStream(async function* (k, m, body) {
+        const n = calls++;
+        if (n < 2) await gates[n]!.p;
+        if (n === 0) throw new SummarizeError('rate-limited', 30, 'gemini http 429');
+        yield* answer(k, m, body);
+      }),
+    });
+    const b = createBatcher(deps);
+    // 두 묶음이 자리를 모두 차지한다.
+    const first = job(repo(0));
+    b.submit(first.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    const second = job(repo(1));
+    b.submit(second.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    // 자리가 없어 대기열에 남는다.
+    const [a2, a3, m4, a4] = [job(repo(2)), job(repo(3)), job(repo(4), false), job(repo(4))];
+    [a2, a3, m4, a4].forEach((j) => b.submit(j.job));
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS * 5);
+    expect(deps.stream).toHaveBeenCalledTimes(2);
+
+    gates[0]!.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.events.at(-1)).toEqual({ type: 'error', kind: 'rate-limited', retryAfterSec: 30, detail: 'gemini http 429' });
+    expect(a2.events).toEqual([{ type: 'paused', retryAfterSec: 30 }]);
+    expect(a3.events).toEqual([{ type: 'paused', retryAfterSec: 30 }]);
+    expect(a4.events).toEqual([{ type: 'paused', retryAfterSec: 30 }]);
+
+    // 수동 요청은 멈춤과 상관없이 비는 자리로 나간다.
+    expect(deps.stream).toHaveBeenCalledTimes(3);
+    expect(refsIn(bodyOf(deps, 2))).toEqual(['o/r4']);
+    expect(m4.events.at(-1)).toEqual(doneOf(repo(4)));
+    expect(a4.events).toHaveLength(1);
+
+    // 진행 중이던 묶음은 그대로 끝난다.
+    gates[1]!.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(second.events.at(-1)).toEqual(doneOf(repo(1)));
+  });
+
+  it('멈춤 중 자동 요청은 바로 paused, 수동 요청은 보낸다', async () => {
+    const deps = makeDeps({ stream: limitedOnce(30) });
+    const b = createBatcher(deps);
+    await hitLimit(b);
+    await vi.advanceTimersByTimeAsync(10_500);
+
+    const auto = job(repo(1));
+    b.submit(auto.job);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(auto.events).toEqual([{ type: 'paused', retryAfterSec: 20 }]);
+
+    const manual = job(repo(2), false);
+    b.submit(manual.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(manual.events.at(-1)).toEqual(doneOf(repo(2)));
+    expect(deps.stream).toHaveBeenCalledTimes(2);
+    expect(refsIn(bodyOf(deps, 1))).toEqual(['o/r2']);
+    expect(auto.events).toHaveLength(1);
+  });
+
+  it('retryAfterSec이 없는 한도는 60초 멈춤', async () => {
+    const deps = makeDeps({
+      loadContext: vi.fn(async (ref: RepoRef) => {
+        if (ref.name === 'r0') throw new SummarizeError('github-rate-limited', undefined, 'github http 403');
+        return ctxOf(ref);
+      }),
+    });
+    const b = createBatcher(deps);
+    const first = job(repo(0));
+    b.submit(first.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(first.events).toEqual([{ type: 'error', kind: 'github-rate-limited', detail: 'github http 403' }]);
+
+    const auto = job(repo(1));
+    b.submit(auto.job);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(auto.events).toEqual([{ type: 'paused', retryAfterSec: 60 }]);
+    expect(deps.loadContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('시간이 지나면 다시 자동 요청을 보낸다', async () => {
+    const deps = makeDeps({ stream: limitedOnce(30) });
+    const b = createBatcher(deps);
+    await hitLimit(b);
+    await vi.advanceTimersByTimeAsync(30_000 - 1);
+    const early = job(repo(1));
+    b.submit(early.job);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(early.events).toEqual([{ type: 'paused', retryAfterSec: 1 }]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    const later = job(repo(1));
+    b.submit(later.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(later.events.at(-1)).toEqual(doneOf(repo(1)));
+    expect(deps.stream).toHaveBeenCalledTimes(2);
+  });
+
+  it('힌트와 언어를 README 받기와 캐시에 넘긴다', async () => {
+    const deps = makeDeps({ getLocale: vi.fn(async () => 'en' as const) });
+    const b = createBatcher(deps);
+    const hint = { description: 'd', language: 'Go' };
+    const a = repo(0);
+    b.submit({ ...job(a).job, hint });
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(deps.loadContext).toHaveBeenCalledWith(a, hint);
+    expect(deps.getCached).toHaveBeenCalledWith(a, MODEL, 'en');
   });
 });

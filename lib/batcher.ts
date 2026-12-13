@@ -22,6 +22,8 @@ export const BATCH_MAX = 6;
 export const BATCH_CONCURRENCY = 2;
 /** 레포가 많을수록 응답이 길어지니 시간 제한도 늘린다. */
 export const batchTimeoutMs = (n: number) => SUMMARIZE_TIMEOUT_MS + 5_000 * (n - 1);
+/** 한도 오류에 다시 시도할 시간이 없으면 자동 요청을 이만큼 멈춘다. */
+export const RATE_LIMIT_PAUSE_DEFAULT_SEC = 60;
 
 export interface BatchJob {
   ref: RepoRef;
@@ -34,6 +36,7 @@ export interface BatchJob {
 interface Listener {
   emit(e: SummarizeEvent): void;
   signal: AbortSignal;
+  auto: boolean;
   off(): void;
 }
 
@@ -60,6 +63,9 @@ interface Batch {
 
 const stopped = () => new DOMException('stopped', 'AbortError');
 
+const isRateLimit = (e: unknown): e is SummarizeError =>
+  e instanceof SummarizeError && (e.kind === 'rate-limited' || e.kind === 'github-rate-limited');
+
 /** 받는 중인 마지막 줄이 구분줄(`=== o/r ===`)의 앞부분일 수 있으면 그 줄이 끝날 때까지 나누지 않는다. */
 function settledText(text: string): string {
   const lineStart = text.lastIndexOf('\n') + 1;
@@ -73,6 +79,10 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
   let active = 0;
   let windowTimer: ReturnType<typeof setTimeout> | undefined;
   let windowOver = false;
+  /** 이 시각(deps.now 기준)까지 자동 요청을 보내지 않는다. */
+  let pausedUntil = 0;
+  const isPaused = () => deps.now() < pausedUntil;
+  const pausedEvent = (): SummarizeEvent => ({ type: 'paused', retryAfterSec: Math.ceil((pausedUntil - deps.now()) / 1000) });
 
   const sendTo = (l: Pick<Listener, 'emit' | 'signal'>, e: SummarizeEvent) => {
     if (l.signal.aborted) return;
@@ -93,9 +103,38 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
     if (entries.get(entry.key) === entry) entries.delete(entry.key);
   }
 
+  /** 자동 요청에만 e를 보내고 떼어 낸다. 같은 레포의 수동 요청은 그대로 둔다. */
+  function dropAuto(entry: Entry, e: SummarizeEvent) {
+    for (const l of entry.listeners) {
+      if (!l.auto) continue;
+      sendTo(l, e);
+      l.off();
+      entry.listeners.delete(l);
+    }
+  }
+
+  /** 한도에 걸렸다: 그동안 자동 요청을 멈추고, 대기 중인 자동 요청은 paused로 뺀다. */
+  function pause(retryAfterSec = RATE_LIMIT_PAUSE_DEFAULT_SEC) {
+    pausedUntil = Math.max(pausedUntil, deps.now() + retryAfterSec * 1000);
+    if (!isPaused()) return;
+    const e = pausedEvent();
+    for (const entry of [...queue]) {
+      dropAuto(entry, e);
+      if (entry.listeners.size) continue;
+      queue.splice(queue.indexOf(entry), 1);
+      entries.delete(entry.key);
+    }
+    pump();
+  }
+
   function attach(entry: Entry, job: BatchJob) {
     const onAbort = () => detach(entry, l);
-    const l: Listener = { emit: job.emit, signal: job.signal, off: () => job.signal.removeEventListener('abort', onAbort) };
+    const l: Listener = {
+      emit: job.emit,
+      signal: job.signal,
+      auto: job.auto,
+      off: () => job.signal.removeEventListener('abort', onAbort),
+    };
     job.signal.addEventListener('abort', onAbort, { once: true });
     entry.listeners.add(l);
     return l;
@@ -142,7 +181,8 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
   async function submit(job: BatchJob) {
     try {
       const apiKey = await deps.getApiKey();
-      if (!apiKey) return sendTo(job, { type: 'error', kind: 'no-key' });
+      // 자동 요청은 키가 없으면 조용히 멈춘다(다시 시도하지 않음). 수동 요청은 키 설정을 안내한다.
+      if (!apiKey) return sendTo(job, job.auto ? { type: 'paused' } : { type: 'error', kind: 'no-key' });
       const model = await deps.getModel();
       const cached = await deps.getCached(job.ref, model, await deps.getLocale());
       if (cached) {
@@ -152,6 +192,8 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
       return sendTo(job, toErrorEvent(e));
     }
     if (job.signal.aborted) return;
+    // 한도로 멈춘 동안 자동 요청은 보내지 않는다. 캐시는 위에서 이미 확인했다.
+    if (job.auto && isPaused()) return sendTo(job, pausedEvent());
 
     const key = cacheKey(job.ref);
     const existing = entries.get(key);
@@ -192,7 +234,12 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
     try {
       // 모델·언어는 보낼 때 읽는다.
       const apiKey = await deps.getApiKey();
-      if (!apiKey) return list.forEach((e) => finish(e, { type: 'error', kind: 'no-key' }));
+      if (!apiKey) {
+        return list.forEach((e) => {
+          dropAuto(e, { type: 'paused' });
+          finish(e, { type: 'error', kind: 'no-key' });
+        });
+      }
       const model = await deps.getModel();
       const locale = await deps.getLocale();
 
@@ -200,7 +247,10 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
         list.map((e) =>
           untilAborted(deps.loadContext(e.ref, e.hint), ctrl.signal).catch((err: unknown) => {
             // README를 못 받은 레포는 그 레포에만 오류를 보내고 묶음에서 뺀다.
-            if (!ctrl.signal.aborted) finish(e, toErrorEvent(err));
+            if (!ctrl.signal.aborted) {
+              finish(e, toErrorEvent(err));
+              if (isRateLimit(err)) pause(err.retryAfterSec);
+            }
             return null;
           }),
         ),
@@ -263,6 +313,7 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
         event = toErrorEvent(e);
       }
       list.filter((x) => !x.settled).forEach((x) => finish(x, event));
+      if (!ctrl.signal.aborted && isRateLimit(e)) pause(e.retryAfterSec);
     } finally {
       clearTimeout(timer);
       active--;

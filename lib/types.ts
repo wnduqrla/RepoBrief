@@ -42,9 +42,12 @@ export type SummarizeEvent =
   /** 지금까지 누적된 전체 텍스트 */
   | { type: 'delta'; text: string }
   | { type: 'done'; summary: Summary; model: ModelId; lowInfo: boolean; cached: boolean }
-  | { type: 'error'; kind: ErrorKind; retryAfterSec?: number; detail?: string };
+  | { type: 'error'; kind: ErrorKind; retryAfterSec?: number; detail?: string }
+  /** 자동 요청을 보내지 않았다(한도 멈춤). retryAfterSec이 없으면 다시 시도하지 않는다(키 없음). */
+  | { type: 'paused'; retryAfterSec?: number };
 
-export type SummarizeRequest = { type: 'summarize'; ref: RepoRef; hint?: RepoHint };
+/** auto: 화면에 보여서 자동으로 연 요청. 한도에 걸리면 멈춘다. */
+export type SummarizeRequest = { type: 'summarize'; ref: RepoRef; hint?: RepoHint; auto?: boolean };
 
 export type BgMessage = { type: 'prefetch'; ref: RepoRef; hint?: RepoHint } | { type: 'open-options' };
 

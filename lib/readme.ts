@@ -65,7 +65,11 @@ async function fetchRawReadme(ref: RepoRef, fetchFn: typeof fetch): Promise<stri
   for (const file of README_FILES) {
     const res = await fetchFn(`${base}/${file}`);
     if (res.ok) return cleanReadme(await res.text());
-    if (res.status === 403 || res.status === 429) throw new SummarizeError('github-rate-limited');
+    if (res.status === 403 || res.status === 429) {
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const retryAfterSec = res.headers.get('retry-after') !== null && Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined;
+      throw new SummarizeError('github-rate-limited', retryAfterSec, `raw ${res.status}`);
+    }
     if (res.status !== 404) return null;
   }
   return null;

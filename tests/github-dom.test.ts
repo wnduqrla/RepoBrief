@@ -44,13 +44,34 @@ describe('findRepoTargets', () => {
 
   it('언어 요소가 없으면 language는 null', () => {
     const t = findRepoTargets(load('trending.html'), '/trending');
-    expect(t[1]!.hint.language).toBeNull();
+    expect(t[1]!.hint?.language).toBeNull();
   });
 
   it('피드 포크 카드는 설명이 없다', () => {
     const t = findRepoTargets(load('feed.html'), '/feed');
     const fork = t.find((x) => x.ref.name === 'whiteboard-sync');
-    expect(fork!.hint.description).toBeUndefined();
+    expect(fork!.hint).toBeUndefined();
+  });
+
+  it('트렌딩 설명은 Star 메뉴의 빈 p가 있어도 읽는다', () => {
+    const t = findRepoTargets(load('trending.html'), '/trending');
+    expect(t[1]!.hint?.description).toBe('Private RAG over your docs.');
+  });
+
+  it('피드 설명은 class 없는 div에서 읽는다', () => {
+    const t = findRepoTargets(load('feed.html'), '/feed');
+    expect(t[0]!.hint?.description).toBe('Record terminal sessions as web embeds.');
+  });
+
+  it('피드 언어는 Repo Details에서 읽고 없으면 null', () => {
+    const t = findRepoTargets(load('feed.html'), '/feed');
+    expect(t[3]!.hint?.language).toBe('Go');
+    expect(t[0]!.hint?.language).toBeNull();
+  });
+
+  it('설명도 언어도 못 읽으면 hint는 undefined', () => {
+    document.body.innerHTML = '<article class="Box-row"><div class="starring-container js-social-container"><form action="/a/b/star"></form></div></article>';
+    expect(findRepoTargets(document.body, '/trending')[0]!.hint).toBeUndefined();
   });
 
   it('지원하지 않는 페이지면 빈 배열', () => {

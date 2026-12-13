@@ -7,13 +7,23 @@ export interface RepoTarget {
   panelHost: HTMLElement;
   kind: 'trending' | 'feed';
   /** 카드에서 읽은 설명·언어. API 호출을 아끼는 데 쓴다. */
-  hint: RepoHint;
+  hint?: RepoHint;
 }
 
-function readHint(panelHost: HTMLElement): RepoHint {
-  const description = panelHost.querySelector(SELECTORS.description)?.textContent?.trim();
-  const language = panelHost.querySelector(SELECTORS.language)?.textContent?.trim();
-  return { description: description || undefined, language: language || null };
+function readHint(panelHost: HTMLElement, kind: RepoTarget['kind']): RepoHint | undefined {
+  const selector = kind === 'trending' ? SELECTORS.trendingDescription : SELECTORS.feedDescription;
+  let description: string | undefined;
+  for (const el of panelHost.querySelectorAll(selector)) {
+    if (el.closest(SELECTORS.starContainer)) continue;
+    const text = el.textContent?.trim();
+    if (text) {
+      description = text;
+      break;
+    }
+  }
+  const language = panelHost.querySelector(SELECTORS.language)?.textContent?.trim() || null;
+  if (!description && !language) return undefined;
+  return { description, language };
 }
 
 const STAR_ACTION = /^\/([\w.-]+)\/([\w.-]+)\/(?:un)?star$/;
@@ -42,7 +52,7 @@ export function findRepoTargets(root: ParentNode, pathname: string): RepoTarget[
     const m = STAR_ACTION.exec(action.split('?')[0]!);
     if (!m) continue;
     seen.add(panelHost);
-    targets.push({ ref: { owner: m[1]!, name: m[2]! }, starControl, panelHost, kind, hint: readHint(panelHost) });
+    targets.push({ ref: { owner: m[1]!, name: m[2]! }, starControl, panelHost, kind, hint: readHint(panelHost, kind) });
   }
   return targets;
 }

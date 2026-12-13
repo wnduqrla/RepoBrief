@@ -1,4 +1,4 @@
-/** GitHub DOM이 바뀌면 이 파일만 고친다. 2026-11-26 실제 트렌딩·피드 DOM 기준. */
+/** GitHub DOM이 바뀌면 이 파일만 고친다. 2026-12-13 실제 트렌딩·피드 DOM 기준. */
 export const SELECTORS = {
   /** Star/Starred 버튼 묶음. 트렌딩과 피드가 같은 구조를 쓴다. */
   starContainer: '.js-social-container.starring-container',
@@ -8,8 +8,10 @@ export const SELECTORS = {
   trendingHost: 'article.Box-row',
   /** 피드의 레포 카드 하나(묶음 카드면 레포마다 하나) */
   feedHost: 'section[aria-label^="repository body"]',
-  /** 카드 안의 레포 설명(첫 p). 포크 카드처럼 없을 수 있다. */
-  description: 'p',
+  /** 트렌딩 설명: 행의 직계 p. (Star 메뉴 안의 p는 설명이 아니다) */
+  trendingDescription: ':scope > p',
+  /** 피드 설명: class 없는 div. 포크 카드처럼 없을 수 있다. */
+  feedDescription: 'div:not([class])',
   /** 카드 안의 주 언어 표시 */
   language: '[itemprop="programmingLanguage"]',
 } as const;

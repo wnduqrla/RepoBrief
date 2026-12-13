@@ -135,6 +135,29 @@ describe('fetchRepoContext', () => {
     expect(urls(f).filter(isApi)).toHaveLength(0);
   });
 
+  it('raw 429의 Retry-After 숫자 헤더를 retryAfterSec로, detail은 raw 상태', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('', { status: 429, headers: { 'Retry-After': '42' } }));
+    const err = await fetchRepoContext(ref, f as unknown as typeof fetch, {}).catch((e) => e);
+    expect(err.kind).toBe('github-rate-limited');
+    expect(err.retryAfterSec).toBe(42);
+    expect(err.detail).toBe('raw 429');
+  });
+
+  it('raw 403에 Retry-After가 없으면 retryAfterSec는 undefined, detail은 raw 403', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('', { status: 403 }));
+    const err = await fetchRepoContext(ref, f as unknown as typeof fetch, {}).catch((e) => e);
+    expect(err.retryAfterSec).toBeUndefined();
+    expect(err.detail).toBe('raw 403');
+  });
+
+  it('hint가 있고 README가 200자 미만이면 lowInfo, API 호출 없음', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('[![ci](b.svg)](x)\n![logo](l.png)\nShort.'));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, { description: 'd', language: 'Go' });
+    expect(ctx.lowInfo).toBe(true);
+    expect(ctx.readme).toBe('Short.');
+    expect(urls(f).filter(isApi)).toHaveLength(0);
+  });
+
   it('raw가 403이면 github-rate-limited', async () => {
     const f = fakeFetch(() => json({}), () => new Response('', { status: 403 }));
     await expect(fetchRepoContext(ref, f as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'github-rate-limited' });
@@ -189,7 +212,7 @@ describe('createRepoContextLoader', () => {
   beforeEach(() => fakeBrowser.reset());
 
   it('같은 레포를 한 번만 가져온다(대소문자 무시)', async () => {
-    const f = fakeFetch(() => json({ description: 'd', default_branch: 'main' }), () => new Response('readme'));
+    const f = fakeFetch(() => json({ description: 'd' }), () => new Response('readme'));
     const loader = createRepoContextLoader(f as unknown as typeof fetch);
     loader.prefetch(ref);
     await loader.load({ owner: 'O', name: 'R' });
@@ -197,7 +220,7 @@ describe('createRepoContextLoader', () => {
   });
 
   it('다른 loader에서도 성공한 컨텍스트를 재사용한다', async () => {
-    const f = fakeFetch(() => json({ description: 'd', default_branch: 'main' }), () => new Response('readme'));
+    const f = fakeFetch(() => json({ description: 'd' }), () => new Response('readme'));
     const firstLoader = createRepoContextLoader(f as unknown as typeof fetch);
     await firstLoader.load(ref);
     const secondLoader = createRepoContextLoader(f as unknown as typeof fetch);
@@ -225,7 +248,7 @@ describe('createRepoContextLoader', () => {
       if (fail) throw new TypeError('Failed to fetch');
       return url.startsWith('https://raw.githubusercontent.com/')
         ? new Response('readme')
-        : json({ description: 'd', default_branch: 'main' });
+        : json({ description: 'd' });
     });
     const loader = createRepoContextLoader(f as unknown as typeof fetch);
     await expect(loader.load(ref)).rejects.toMatchObject({ kind: 'network' });

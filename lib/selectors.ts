@@ -10,7 +10,7 @@ export const SELECTORS = {
   feedHost: 'section[aria-label^="repository body"]',
   /** 트렌딩 설명: 행의 직계 p. (Star 메뉴 안의 p는 설명이 아니다) */
   trendingDescription: ':scope > p',
-  /** 피드 설명: class 없는 div. 포크 카드처럼 없을 수 있다. */
+  /** 피드 설명: class 없고 자식 요소 없는 div(자식 검사는 github-dom.ts). 포크 카드처럼 없을 수 있다. */
   feedDescription: 'div:not([class])',
   /** 카드 안의 주 언어 표시 */
   language: '[itemprop="programmingLanguage"]',

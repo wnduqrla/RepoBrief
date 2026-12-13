@@ -69,6 +69,13 @@ describe('findRepoTargets', () => {
     expect(t[0]!.hint?.language).toBeNull();
   });
 
+  it('피드 설명은 자식 요소가 없는 div만 읽는다', () => {
+    document.body.innerHTML =
+      '<section aria-label="repository body 0"><div><a href="/a/b">a/b</a><div>Only the description.</div></div>' +
+      '<div class="starring-container js-social-container"><form action="/a/b/star"></form></div></section>';
+    expect(findRepoTargets(document.body, '/feed')[0]!.hint?.description).toBe('Only the description.');
+  });
+
   it('설명도 언어도 못 읽으면 hint는 undefined', () => {
     document.body.innerHTML = '<article class="Box-row"><div class="starring-container js-social-container"><form action="/a/b/star"></form></div></article>';
     expect(findRepoTargets(document.body, '/trending')[0]!.hint).toBeUndefined();

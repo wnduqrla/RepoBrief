@@ -8,6 +8,10 @@ export const SELECTORS = {
   trendingHost: 'article.Box-row',
   /** 피드의 레포 카드 하나(묶음 카드면 레포마다 하나) */
   feedHost: 'section[aria-label^="repository body"]',
+  /** 카드 안의 레포 설명(첫 p). 포크 카드처럼 없을 수 있다. */
+  description: 'p',
+  /** 카드 안의 주 언어 표시 */
+  language: '[itemprop="programmingLanguage"]',
 } as const;
 
 /** 우리가 주입하는 Shadow DOM 호스트 태그 */

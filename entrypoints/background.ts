@@ -12,7 +12,7 @@ export default defineBackground(() => {
     getApiKey: () => apiKeyItem.getValue(),
     getModel: () => modelItem.getValue(),
     getLocale: () => getLocale(),
-    loadContext: (ref) => loader.load(ref),
+    loadContext: (ref, hint) => loader.load(ref, hint),
     stream: (apiKey, model, body, signal) => streamGenerate(apiKey, model, body, { signal }),
     getCached: (ref, model, locale) => getCached(ref, model, locale),
     setCached,
@@ -29,12 +29,12 @@ export default defineBackground(() => {
     port.onDisconnect.addListener(() => controller.abort());
     port.onMessage.addListener((msg: SummarizeRequest) => {
       if (msg?.type !== 'summarize') return;
-      void summarize(msg.ref, deps, (event) => port.postMessage(event), controller.signal);
+      void summarize(msg.ref, deps, (event) => port.postMessage(event), controller.signal, msg.hint);
     });
   });
 
   browser.runtime.onMessage.addListener((msg: BgMessage) => {
-    if (msg?.type === 'prefetch') void prefetchIfNeeded(msg.ref, deps, loader.prefetch);
+    if (msg?.type === 'prefetch') void prefetchIfNeeded(msg.ref, deps, loader.prefetch, msg.hint);
     if (msg?.type === 'open-options') void browser.runtime.openOptionsPage();
   });
 });

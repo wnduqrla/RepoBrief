@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { saveSettings } from '@/entrypoints/options/form';
-import { apiKeyItem, modelItem } from '@/lib/settings';
+import { saveGithubToken, saveSettings } from '@/entrypoints/options/form';
+import { apiKeyItem, githubTokenItem, modelItem } from '@/lib/settings';
 
 describe('saveSettings', () => {
   beforeEach(() => fakeBrowser.reset());
@@ -54,5 +54,37 @@ describe('saveSettings', () => {
       ok: false,
       message: 'This key is invalid. Please check it.',
     });
+  });
+});
+
+describe('saveGithubToken', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('빈 토큰은 확인 없이 지운다', async () => {
+    await githubTokenItem.setValue('old');
+    const test = vi.fn();
+    expect(await saveGithubToken('  ', { test })).toEqual({ ok: true, limit: null });
+    expect(test).not.toHaveBeenCalled();
+    expect(await githubTokenItem.getValue()).toBe('');
+  });
+
+  it('확인 성공이면 저장하고 limit을 돌려준다', async () => {
+    const test = vi.fn(async () => ({ ok: true as const, limit: 5000 }));
+    expect(await saveGithubToken(' ghp_x ', { test })).toEqual({ ok: true, limit: 5000 });
+    expect(test).toHaveBeenCalledWith('ghp_x');
+    expect(await githubTokenItem.getValue()).toBe('ghp_x');
+  });
+
+  it('invalid-key면 저장하지 않는다', async () => {
+    await githubTokenItem.setValue('old');
+    const test = vi.fn(async () => ({ ok: false as const, kind: 'invalid-key' as const }));
+    expect(await saveGithubToken('bad', { test })).toEqual({ ok: false, message: '토큰이 올바르지 않아요.' });
+    expect(await githubTokenItem.getValue()).toBe('old');
+  });
+
+  it('네트워크 실패면 저장하지 않고 안내한다', async () => {
+    const test = vi.fn(async () => ({ ok: false as const, kind: 'network' as const }));
+    expect(await saveGithubToken('t', { test })).toEqual({ ok: false, message: '네트워크 오류로 확인하지 못했어요.' });
+    expect(await githubTokenItem.getValue()).toBe('');
   });
 });

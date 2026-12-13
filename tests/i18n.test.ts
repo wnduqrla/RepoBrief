@@ -60,4 +60,13 @@ describe('i18n', () => {
       for (const text of [o.autoSection, o.autoTitle, o.autoHint]) expect(text.trim()).not.toBe('');
     }
   });
+
+  it('GitHub 토큰 문구가 ko·en에 있다', () => {
+    for (const l of ['ko', 'en'] as const) {
+      const o = messages(l).options;
+      for (const k of ['tokenSection', 'tokenHint', 'tokenSave', 'tokenInvalid', 'getToken'] as const) expect(o[k]).toBeTruthy();
+      expect(o.tokenSaved(5000)).toContain('5000');
+    }
+    expect(messages('en').options.tokenInvalid).toBe("This token isn't valid.");
+  });
 });

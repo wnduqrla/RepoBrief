@@ -67,6 +67,22 @@
         </label>
       </div>
 
+      <div class="subhead"><h2 data-i18n="tokenSection"></h2></div>
+      <div class="form-control">
+        <div class="input-wrap" id="tokenWrap">
+          <span data-icon="key" class="lead"></span>
+          <input id="githubToken" type="password" autocomplete="off" spellcheck="false" aria-describedby="tokenHint" />
+          <button class="trail" type="button" id="toggleToken"><span data-icon="eye"></span></button>
+        </div>
+        <div class="caption" id="tokenHint" data-i18n="tokenHint"></div>
+        <div class="caption" id="tokenOk" role="status" hidden></div>
+        <div class="caption caption--err" id="tokenErr" hidden><span data-icon="alert" data-size="12"></span><span id="tokenErrMsg"></span></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sm" type="button" id="saveToken"></button>
+        <a class="btn btn-sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener"><span data-icon="linkExternal"></span><span data-i18n="getToken"></span></a>
+      </div>
+
       <div class="subhead"><h2 data-i18n="languageSection"></h2></div>
       <div class="form-control">
         <select id="language" class="select" aria-describedby="languageCaption"></select>

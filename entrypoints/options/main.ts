@@ -4,9 +4,9 @@ import { logoMark } from '@/components/logo';
 import { clearCache, countCached } from '@/lib/cache';
 import { LOCALES, messages, type Locale } from '@/lib/i18n';
 import { DEFAULT_MODEL, MODELS } from '@/lib/models';
-import { apiKeyItem, autoSummaryItem, getLocale, languageItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, autoSummaryItem, getLocale, githubTokenItem, languageItem, modelItem } from '@/lib/settings';
 import type { ModelId } from '@/lib/types';
-import { saveSettings } from './form';
+import { saveGithubToken, saveSettings } from './form';
 
 type OptionsText = ReturnType<typeof messages>['options'];
 type TextKey = { [K in keyof OptionsText]: OptionsText[K] extends string ? K : never }[keyof OptionsText];
@@ -32,10 +32,16 @@ const saveBtn = $<HTMLButtonElement>('save');
 const languageSelect = $<HTMLSelectElement>('language');
 const autoSummary = $<HTMLInputElement>('autoSummary');
 const toggleKey = $<HTMLButtonElement>('toggleKey');
+const tokenInput = $<HTMLInputElement>('githubToken');
+const tokenWrap = $('tokenWrap');
+const toggleToken = $<HTMLButtonElement>('toggleToken');
+const saveToken = $<HTMLButtonElement>('saveToken');
 
 let locale: Locale = 'ko';
 let connected = false;
 let saving = false;
+let tokenSaving = false;
+let tokenResult: Awaited<ReturnType<typeof saveGithubToken>> | null = null;
 let lastResult: { ok: true } | { ok: false; message: string } | null = null;
 
 $('version').textContent = `v${browser.runtime.getManifest().version}`;
@@ -56,6 +62,9 @@ function renderText() {
   const keyLabel = keyInput.type === 'text' ? m.hideKey : m.showKey;
   toggleKey.setAttribute('aria-label', keyLabel);
   toggleKey.title = keyLabel;
+  const tokenLabel = tokenInput.type === 'text' ? m.hideKey : m.showKey;
+  toggleToken.setAttribute('aria-label', tokenLabel);
+  toggleToken.title = tokenLabel;
   languageSelect.value = locale;
   // 처리방침도 설정 화면과 같은 언어로 연다.
   $<HTMLAnchorElement>('privacyLink').href = `/privacy.html?lang=${locale}`;
@@ -63,6 +72,8 @@ function renderText() {
   renderModels(selectedModel());
   renderSaveButton();
   showResult(lastResult);
+  renderTokenSave();
+  showTokenResult(tokenResult);
   void refreshCacheCount();
 }
 
@@ -134,12 +145,42 @@ function showResult(result: typeof lastResult) {
   if (result && !result.ok) $('keyErrMsg').textContent = result.message;
 }
 
+function renderTokenSave() {
+  const m = messages(locale).options;
+  saveToken.disabled = tokenSaving;
+  if (tokenSaving) {
+    const spin = document.createElement('span');
+    spin.className = 'spin';
+    saveToken.replaceChildren(spin, m.saving);
+  } else {
+    saveToken.replaceChildren(m.tokenSave);
+  }
+}
+
+function showTokenResult(result: typeof tokenResult) {
+  tokenResult = result;
+  const failed = Boolean(result && !result.ok);
+  const saved = result?.ok === true && result.limit !== null;
+  tokenWrap.classList.toggle('invalid', failed);
+  $('tokenErr').hidden = !failed;
+  $('tokenHint').hidden = failed;
+  $('tokenOk').hidden = !saved;
+  if (result && !result.ok) $('tokenErrMsg').textContent = result.message;
+  if (result?.ok && result.limit !== null) $('tokenOk').textContent = messages(locale).options.tokenSaved(result.limit);
+}
+
 async function refreshCacheCount() {
   $('cacheCount').textContent = messages(locale).options.cacheCount(await countCached());
 }
 
 void (async () => {
-  const [key, model, auto] = await Promise.all([apiKeyItem.getValue(), modelItem.getValue(), autoSummaryItem.getValue()]);
+  const [key, model, auto, token] = await Promise.all([
+    apiKeyItem.getValue(),
+    modelItem.getValue(),
+    autoSummaryItem.getValue(),
+    githubTokenItem.getValue(),
+  ]);
+  tokenInput.value = token;
   autoSummary.checked = auto;
   locale = await getLocale();
   keyInput.value = key;
@@ -154,6 +195,23 @@ toggleKey.addEventListener('click', () => {
 });
 
 keyInput.addEventListener('input', () => showResult(null));
+
+toggleToken.addEventListener('click', () => {
+  tokenInput.type = tokenInput.type === 'text' ? 'password' : 'text';
+  renderText();
+});
+
+tokenInput.addEventListener('input', () => showTokenResult(null));
+
+saveToken.addEventListener('click', async () => {
+  showTokenResult(null);
+  tokenSaving = true;
+  renderTokenSave();
+  const result = await saveGithubToken(tokenInput.value, { locale });
+  tokenSaving = false;
+  renderTokenSave();
+  showTokenResult(result);
+});
 
 // 저장 버튼과 무관하게 바뀌는 즉시 저장한다.
 autoSummary.addEventListener('change', () => void autoSummaryItem.setValue(autoSummary.checked));

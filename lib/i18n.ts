@@ -49,6 +49,12 @@ export interface Messages {
     autoSection: string;
     autoTitle: string;
     autoHint: string;
+    tokenSection: string;
+    tokenHint: string;
+    tokenSave: string;
+    tokenSaved(limit: number): string;
+    tokenInvalid: string;
+    getToken: string;
     languageSection: string;
     languageCaption: string;
     save: string;
@@ -127,6 +133,12 @@ const ko: Messages = {
     autoSection: '자동 요약',
     autoTitle: '피드·트렌딩에서 보이는 레포 자동 요약',
     autoHint: '화면에 나타난 레포를 버튼 없이 바로 요약해요. 그만큼 Gemini 무료 한도를 더 써요.',
+    tokenSection: 'GitHub 토큰 (선택)',
+    tokenHint: '넣으면 GitHub 요청 한도가 시간당 60회에서 5,000회로 늘어요. 공개 저장소 읽기 전용 토큰이면 충분해요.',
+    tokenSave: '토큰 확인 후 저장',
+    tokenSaved: (limit) => `저장했어요 · 시간당 ${limit}회`,
+    tokenInvalid: '토큰이 올바르지 않아요.',
+    getToken: '토큰 만들기',
     languageSection: '언어',
     languageCaption: '설정 화면, 요약 버튼, 요약 결과에 모두 적용돼요.',
     save: '연결 테스트 후 저장',
@@ -206,6 +218,12 @@ const en: Messages = {
     autoSection: 'Auto summary',
     autoTitle: 'Summarize repositories as they appear',
     autoHint: 'Summarizes repositories on your feed and Trending as they scroll into view. Uses more of your Gemini free limit.',
+    tokenSection: 'GitHub token (optional)',
+    tokenHint: 'Raises the GitHub limit from 60 to 5,000 requests per hour. A read-only token for public repositories is enough.',
+    tokenSave: 'Check & save token',
+    tokenSaved: (limit) => `Saved · ${limit} requests/hour`,
+    tokenInvalid: "This token isn't valid.",
+    getToken: 'Create a token',
     languageSection: 'Language',
     languageCaption: 'Applies to this page, the summary button, and summaries.',
     save: 'Test connection & save',

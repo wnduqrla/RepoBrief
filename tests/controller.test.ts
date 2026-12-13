@@ -28,6 +28,7 @@ function setup(hint?: { description?: string; language?: string | null }) {
   const openOptions = vi.fn();
   const onPaused = vi.fn();
   const onRateLimited = vi.fn();
+  const onUserOpen = vi.fn();
   const c = createSummaryController({
     ref,
     hint,
@@ -42,8 +43,9 @@ function setup(hint?: { description?: string; language?: string | null }) {
     getModel: () => 'gemini-3.1-flash-lite',
     onPaused,
     onRateLimited,
+    onUserOpen,
   });
-  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited };
+  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited, onUserOpen };
 }
 
 describe('createSummaryController', () => {
@@ -149,11 +151,71 @@ describe('createSummaryController', () => {
   });
 
   it('open(auto)은 auto: true로 요청한다', () => {
-    const { c, ports, visible, expanded } = setup();
+    const { c, ports } = setup();
     c.open({ auto: true });
+    expect(ports[0]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref, auto: true });
+  });
+
+  it('자동으로 연 상자는 요약이 시작되기 전엔 펼치지 않는다', () => {
+    const { c, ports, states, visible, expanded } = setup();
+    c.open({ auto: true });
+    expect(visible).toEqual([]);
+    expect(expanded).toEqual([]);
+    expect(states).toEqual([]);
+    ports[0]!.emit({ type: 'start', model: 'gemini-3.8-flash' });
     expect(visible.at(-1)).toBe(true);
     expect(expanded.at(-1)).toBe(true);
-    expect(ports[0]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref, auto: true });
+    expect(states).toEqual([{ status: 'loading', model: 'gemini-3.8-flash' }]);
+
+    // 캐시된 요약은 done만 온다: 그때 펼친다
+    const second = setup();
+    second.c.open({ auto: true });
+    const summary = { problem: 'A', solution: 'B', audience: 'C' };
+    second.ports[0]!.emit({ type: 'done', summary, model: 'gemini-3.1-flash-lite', lowInfo: false, cached: true });
+    expect(second.visible).toEqual([true]);
+    expect(second.expanded).toEqual([true]);
+    expect(second.states.at(-1)).toMatchObject({ status: 'done', summary });
+  });
+
+  it('시작 전에 paused를 받으면 아무것도 보이지 않는다', () => {
+    const { c, ports, states, visible, expanded, onPaused } = setup();
+    c.open({ auto: true });
+    ports[0]!.emit({ type: 'paused', retryAfterSec: 30 });
+    expect(visible).not.toContain(true);
+    expect(expanded).not.toContain(true);
+    expect(states).toEqual([]);
+    expect(ports[0]!.disconnect).toHaveBeenCalled();
+    expect(onPaused).toHaveBeenCalledWith(30);
+    // 다시 자동으로 열 수 있다
+    c.open({ auto: true });
+    expect(ports).toHaveLength(2);
+  });
+
+  it('숨은 채 진행 중인 자동 요청을 누르면 바로 펼치고, 그 뒤 paused면 직접 요청으로 다시 보낸다', () => {
+    const { c, ports, states, visible, onPaused, onUserOpen } = setup();
+    c.open({ auto: true });
+    c.toggle();
+    expect(onUserOpen).toHaveBeenCalledOnce();
+    expect(visible.at(-1)).toBe(true);
+    expect(states.at(-1)).toEqual({ status: 'loading', model: 'gemini-3.1-flash-lite' });
+    expect(ports).toHaveLength(1);
+    ports[0]!.emit({ type: 'paused', retryAfterSec: 30 });
+    expect(onPaused).not.toHaveBeenCalled();
+    expect(ports).toHaveLength(2);
+    expect(ports[1]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref });
+    expect(visible.at(-1)).toBe(true);
+    // 다음 누름은 접는다
+    c.toggle();
+    expect(visible.at(-1)).toBe(false);
+  });
+
+  it('직접 열 때만 onUserOpen을 부른다', () => {
+    const { c, onUserOpen } = setup();
+    c.toggle();
+    c.toggle();
+    expect(onUserOpen).toHaveBeenCalledOnce();
+    c.open({ auto: true });
+    expect(onUserOpen).toHaveBeenCalledOnce();
   });
 
   it('open()은 클릭처럼 auto 없이 요청한다', () => {
@@ -166,6 +228,7 @@ describe('createSummaryController', () => {
   it('paused를 받으면 오류 없이 접고 onPaused를 부른다', () => {
     const { c, ports, states, visible, expanded, onPaused } = setup();
     c.open({ auto: true });
+    ports[0]!.emit({ type: 'start', model: 'gemini-3.1-flash-lite' });
     ports[0]!.emit({ type: 'paused', retryAfterSec: 30 });
     expect(states.some((s) => s.status === 'error')).toBe(false);
     expect(visible.at(-1)).toBe(false);

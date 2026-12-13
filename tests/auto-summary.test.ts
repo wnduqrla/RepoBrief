@@ -69,14 +69,13 @@ describe('createAutoSummary', () => {
     expect(timers).toHaveLength(1);
     expect(timers[0]!.ms).toBe(30_000);
     b.hide();
-    c.show(); // 멈춘 동안 새로 보인 카드도 백그라운드가 paused로 돌려준다
-    auto.paused('p/q', 25);
-    expect(timers).toHaveLength(1);
+    c.show(); // 재개를 기다리는 동안이라 열지 않는다
+    expect(c.open).not.toHaveBeenCalled();
 
     timers[0]!.fn();
     expect(a.open).toHaveBeenCalledTimes(2);
     expect(b.open).toHaveBeenCalledOnce(); // 지금은 안 보이므로 다시 열지 않는다
-    expect(c.open).toHaveBeenCalledTimes(2);
+    expect(c.open).toHaveBeenCalledOnce();
 
     // 재시도가 끝났으니 다음 paused는 새로 예약한다
     auto.paused('o/r', 10);
@@ -91,14 +90,14 @@ describe('createAutoSummary', () => {
     auto.rateLimited(30);
     expect(timers).toHaveLength(1);
     expect(timers[0]!.ms).toBe(30_000);
-    b.show(); // 멈춘 동안 보인 카드는 백그라운드가 paused로 돌려준다
-    auto.paused('x/y', 28);
+    b.show(); // 재개를 기다리는 동안이라 열지 않는다
     auto.rateLimited(30);
     expect(timers).toHaveLength(1); // 예약은 한 번만
+    expect(b.open).not.toHaveBeenCalled();
 
     timers[0]!.fn();
     expect(a.open).toHaveBeenCalledOnce(); // 오류를 보여 주는 박스는 그대로 둔다
-    expect(b.open).toHaveBeenCalledTimes(2);
+    expect(b.open).toHaveBeenCalledOnce();
 
     auto.rateLimited(5);
     expect(timers).toHaveLength(2);
@@ -111,6 +110,51 @@ describe('createAutoSummary', () => {
     auto.paused('o/r');
     expect(timers).toHaveLength(0);
     expect(a.open).toHaveBeenCalledOnce();
+  });
+
+  it('재개를 기다리는 동안 새로 보인 카드는 열지 않는다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('x/y');
+    a.show();
+    auto.paused('o/r', 30);
+    b.show();
+    auto.enabledChanged();
+    expect(a.open).toHaveBeenCalledOnce();
+    expect(b.open).not.toHaveBeenCalled();
+    timers[0]!.fn();
+    expect(a.open).toHaveBeenCalledTimes(2);
+    expect(b.open).toHaveBeenCalledOnce();
+  });
+
+  it('키 없음 paused 뒤에는 설정이 바뀌기 전까지 열지 않는다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('x/y');
+    a.show();
+    auto.paused('o/r');
+    b.show();
+    a.hide();
+    a.show();
+    expect(timers).toHaveLength(0);
+    expect(a.open).toHaveBeenCalledOnce();
+    expect(b.open).not.toHaveBeenCalled();
+    auto.enabledChanged();
+    expect(a.open).toHaveBeenCalledTimes(2);
+    expect(b.open).toHaveBeenCalledOnce();
+  });
+
+  it('사용자가 직접 연 레포는 재개 때 다시 열지 않는다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('x/y');
+    a.show();
+    auto.paused('o/r', 30);
+    b.show(); // 재개 대기 중이라 열리지 않았다
+    auto.markOpened('x/y'); // 사용자가 눌러 열었다가 접었다
+    timers[0]!.fn();
+    expect(a.open).toHaveBeenCalledTimes(2);
+    expect(b.open).not.toHaveBeenCalled();
   });
 
   it('재시도 시각에 꺼져 있으면 열지 않는다', () => {

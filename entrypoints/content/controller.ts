@@ -24,6 +24,8 @@ export interface SummaryControllerOptions {
   onPaused?(retryAfterSec?: number): void;
   /** 자동으로 연 박스가 한도 오류를 받았다(오류는 박스에 그대로 보여 준다). 이 시간 뒤 자동 요약을 재개한다. */
   onRateLimited?(retryAfterSec: number): void;
+  /** 사용자가 버튼을 눌러 박스를 열었다(자동 요약이 이 레포를 다시 열지 않게). */
+  onUserOpen?(): void;
 }
 
 /** 자동으로 연 박스가 받으면 자동 요약 재개를 예약하는 한도 오류 */
@@ -31,14 +33,26 @@ const LIMIT_ERRORS: ReadonlySet<ErrorKind> = new Set(['rate-limited', 'github-ra
 /** 한도 오류에 재시도 시각이 없을 때(raw 한도 등) 기다리는 시간. `lib/batcher.ts`의 RATE_LIMIT_PAUSE_DEFAULT_SEC와 같다(백그라운드 코드를 content 번들에 끌어오지 않으려고 따로 둔다). */
 const DEFAULT_PAUSE_SEC = 60;
 
-/** 요약 버튼 하나의 열기·닫기와 백그라운드 이벤트 → 박스 상태 변환을 맡는다. */
+/**
+ * 요약 버튼 하나의 열기·닫기와 백그라운드 이벤트 → 박스 상태 변환을 맡는다.
+ * 자동으로 연 요청은 요약이 실제로 시작될 때(`start`·`delta`·`done`) 또는 오류가 올 때까지 박스를 펼치지 않는다.
+ * 그래야 키가 없거나 한도로 멈춰 `paused`가 오는 카드가 열렸다 닫히며 깜빡이지 않는다.
+ */
 export function createSummaryController(o: SummaryControllerOptions): {
   toggle(): void;
   /** 닫혀 있을 때만 연다. auto면 화면에 보여서 자동으로 연 요청이다. */
   open(opts?: { auto?: boolean }): void;
 } {
   let port: PortLike | null = null;
+  /** 요청이 진행 중이거나 박스가 펼쳐져 있다 */
   let open = false;
+  /** 박스가 펼쳐져 있다 */
+  let shown = false;
+  /** 지금 요청을 auto로 보냈다 */
+  let sentAuto = false;
+  /** auto로 보냈고 사용자가 아직 손대지 않았다 */
+  let auto = false;
+  let model: ModelId = o.getModel();
 
   function errorState(kind: Extract<SummarizeEvent, { type: 'error' }>['kind'], retryAfterSec?: number): PanelState {
     return {
@@ -54,30 +68,39 @@ export function createSummaryController(o: SummaryControllerOptions): {
     };
   }
 
+  /** 박스를 펼치고 그린다. */
+  function render(state: PanelState) {
+    if (!shown) {
+      shown = true;
+      o.button.setExpanded(true);
+      o.panel.setVisible(true);
+    }
+    o.panel.render(state);
+  }
+
   function finish(p: PortLike) {
     if (port === p) port = null;
     p.disconnect();
   }
 
-  /** 박스를 오류 없이 접고 자동 요약 쪽에 멈춤을 알린다. */
+  /** 박스를 오류 없이 접고(펼친 적이 없으면 아무것도 보이지 않는다) 자동 요약 쪽에 멈춤을 알린다. */
   function pause(retryAfterSec?: number) {
     close();
     o.onPaused?.(retryAfterSec);
   }
 
-  function start(auto: boolean) {
+  function start(isAuto: boolean) {
     open = true;
-    o.button.setExpanded(true);
-    o.panel.setVisible(true);
-    let model = o.getModel();
-    // 백그라운드가 GitHub에서 README를 받는 동안에도 빈 박스 대신 스켈레톤을 보여준다.
-    o.panel.render({ status: 'loading', model });
+    sentAuto = auto = isAuto;
+    model = o.getModel();
+    // 직접 연 박스는 백그라운드가 GitHub에서 README를 받는 동안에도 빈 박스 대신 스켈레톤을 보여준다.
+    if (!isAuto) render({ status: 'loading', model });
 
     let p: PortLike;
     try {
       p = o.connect();
     } catch {
-      o.panel.render(errorState('unknown'));
+      render(errorState('unknown'));
       return;
     }
     port = p;
@@ -87,26 +110,32 @@ export function createSummaryController(o: SummaryControllerOptions): {
       switch (e.type) {
         case 'start':
           model = e.model;
-          o.panel.render({ status: 'loading', model });
+          render({ status: 'loading', model });
           break;
         case 'delta':
-          o.panel.render({ status: 'streaming', model, partial: parseSections(e.text) });
+          render({ status: 'streaming', model, partial: parseSections(e.text) });
           break;
         case 'done':
-          o.panel.render({ status: 'done', model: e.model, summary: e.summary, lowInfo: e.lowInfo });
+          render({ status: 'done', model: e.model, summary: e.summary, lowInfo: e.lowInfo });
           finish(p);
           break;
         case 'paused':
-          pause(e.retryAfterSec);
+          if (sentAuto && !auto) {
+            // 숨은 자동 요청을 사용자가 눌러 펼쳤다: 멈춤과 상관없는 직접 요청으로 다시 보낸다.
+            close();
+            start(false);
+          } else {
+            pause(e.retryAfterSec);
+          }
           break;
         case 'error':
           // 원인을 콘솔에 남겨 버그 제보·디버깅에 쓴다(키 같은 민감 정보는 detail에 들어가지 않는다).
           // warn이 아니라 info: 크롬 확장 '오류' 페이지에 쌓여 사용자가 놀라지 않게.
           if (e.detail) console.info(`[RepoBrief] ${o.ref.owner}/${o.ref.name} 요약 실패:`, e.kind, e.detail);
-          o.panel.render(errorState(e.kind, e.retryAfterSec));
+          render(errorState(e.kind, e.retryAfterSec));
           finish(p);
           // 자동으로 연 박스도 한도 오류는 지금처럼 보여 주고, 한도가 풀리면 나머지 카드의 자동 요약을 재개한다.
-          if (auto && LIMIT_ERRORS.has(e.kind)) o.onRateLimited?.(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
+          if (sentAuto && LIMIT_ERRORS.has(e.kind)) o.onRateLimited?.(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
           break;
       }
     });
@@ -114,24 +143,31 @@ export function createSummaryController(o: SummaryControllerOptions): {
     p.onDisconnect.addListener(() => {
       if (port !== p) return;
       port = null;
-      o.panel.render(errorState('network'));
+      render(errorState('network'));
     });
-    p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint, ...(auto && { auto: true }) });
+    p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint, ...(isAuto && { auto: true }) });
   }
 
   function close() {
     open = false;
+    auto = sentAuto = false;
     const p = port;
     port = null;
     p?.disconnect();
+    if (!shown) return;
+    shown = false;
     o.button.setExpanded(false);
     o.panel.setVisible(false);
   }
 
   return {
     toggle() {
-      if (open) close();
-      else start(false);
+      if (open && shown) return close();
+      o.onUserOpen?.();
+      if (!open) return start(false);
+      // 숨은 채 진행 중인 자동 요청: 새로 보내지 않고 펼쳐서 이어 받는다.
+      auto = false;
+      render({ status: 'loading', model });
     },
     open(opts) {
       if (!open) start(opts?.auto === true);

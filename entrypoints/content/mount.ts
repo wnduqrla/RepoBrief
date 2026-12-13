@@ -52,6 +52,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget, au
     openOptions: () => send({ type: 'open-options' }),
     getModel: () => currentModel,
     onPaused: (sec) => auto.paused(key, sec),
+    onRateLimited: (sec) => auto.rateLimited(sec),
   });
   toggle = controller.toggle;
 

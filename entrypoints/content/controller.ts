@@ -1,6 +1,6 @@
 import type { PanelState } from '@/components/summary-panel';
 import { parseSections } from '@/lib/sections';
-import type { ModelId, RepoHint, RepoRef, SummarizeEvent, SummarizeRequest } from '@/lib/types';
+import type { ErrorKind, ModelId, RepoHint, RepoRef, SummarizeEvent, SummarizeRequest } from '@/lib/types';
 
 /** browser.runtime.Port 중 우리가 쓰는 부분 */
 export interface PortLike {
@@ -20,10 +20,21 @@ export interface SummaryControllerOptions {
   openOptions(): void;
   /** 지금 설정된 모델(백그라운드 응답 전 스켈레톤 머리줄용) */
   getModel(): ModelId;
+  /** 자동 요청이 한도로 멈춰 박스를 조용히 접었다. retryAfterSec이 없으면 다시 시도하지 않는다. */
+  onPaused?(retryAfterSec?: number): void;
 }
 
+/** 자동으로 연 박스가 받으면 오류 대신 멈춤으로 다루는 한도 오류 */
+const LIMIT_ERRORS: ReadonlySet<ErrorKind> = new Set(['rate-limited', 'github-rate-limited']);
+/** 한도 오류에 재시도 시각이 없을 때(raw 한도 등) 기다리는 시간. `lib/batcher.ts`의 RATE_LIMIT_PAUSE_DEFAULT_SEC와 같다(백그라운드 코드를 content 번들에 끌어오지 않으려고 따로 둔다). */
+const DEFAULT_PAUSE_SEC = 60;
+
 /** 요약 버튼 하나의 열기·닫기와 백그라운드 이벤트 → 박스 상태 변환을 맡는다. */
-export function createSummaryController(o: SummaryControllerOptions): { toggle(): void } {
+export function createSummaryController(o: SummaryControllerOptions): {
+  toggle(): void;
+  /** 닫혀 있을 때만 연다. auto면 화면에 보여서 자동으로 연 요청이다. */
+  open(opts?: { auto?: boolean }): void;
+} {
   let port: PortLike | null = null;
   let open = false;
 
@@ -32,9 +43,10 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
       status: 'error',
       kind,
       retryAfterSec,
+      // 다시 시도는 사용자가 누른 것이므로 직접 요청으로 보낸다.
       onRetry: () => {
         close();
-        start();
+        start(false);
       },
       onOpenOptions: o.openOptions,
     };
@@ -45,7 +57,13 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
     p.disconnect();
   }
 
-  function start() {
+  /** 박스를 오류 없이 접고 자동 요약 쪽에 멈춤을 알린다. */
+  function pause(retryAfterSec?: number) {
+    close();
+    o.onPaused?.(retryAfterSec);
+  }
+
+  function start(auto: boolean) {
     open = true;
     o.button.setExpanded(true);
     o.panel.setVisible(true);
@@ -76,10 +94,18 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
           o.panel.render({ status: 'done', model: e.model, summary: e.summary, lowInfo: e.lowInfo });
           finish(p);
           break;
+        case 'paused':
+          pause(e.retryAfterSec);
+          break;
         case 'error':
           // 원인을 콘솔에 남겨 버그 제보·디버깅에 쓴다(키 같은 민감 정보는 detail에 들어가지 않는다).
           // warn이 아니라 info: 크롬 확장 '오류' 페이지에 쌓여 사용자가 놀라지 않게.
           if (e.detail) console.info(`[RepoBrief] ${o.ref.owner}/${o.ref.name} 요약 실패:`, e.kind, e.detail);
+          // 자동으로 연 박스는 한도에 걸리면 오류를 펼치지 않고 paused처럼 접는다(묶음 단위로 한도에 걸리므로).
+          if (auto && LIMIT_ERRORS.has(e.kind)) {
+            pause(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
+            break;
+          }
           o.panel.render(errorState(e.kind, e.retryAfterSec));
           finish(p);
           break;
@@ -91,7 +117,7 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
       port = null;
       o.panel.render(errorState('network'));
     });
-    p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint });
+    p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint, ...(auto && { auto: true }) });
   }
 
   function close() {
@@ -106,7 +132,10 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
   return {
     toggle() {
       if (open) close();
-      else start();
+      else start(false);
+    },
+    open(opts) {
+      if (!open) start(opts?.auto === true);
     },
   };
 }

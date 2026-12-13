@@ -19,7 +19,7 @@ function fakePort() {
   return port;
 }
 
-function setup() {
+function setup(hint?: { description?: string; language?: string | null }) {
   const ports: ReturnType<typeof fakePort>[] = [];
   const states: PanelState[] = [];
   const visible: boolean[] = [];
@@ -27,6 +27,7 @@ function setup() {
   const openOptions = vi.fn();
   const c = createSummaryController({
     ref,
+    hint,
     connect: () => {
       const p = fakePort();
       ports.push(p);
@@ -48,6 +49,13 @@ describe('createSummaryController', () => {
     expect(expanded.at(-1)).toBe(true);
     expect(states[0]).toEqual({ status: 'loading', model: 'gemini-3.1-flash-lite' });
     expect(ports[0]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref });
+  });
+
+  it('요청에 hint를 함께 보낸다', () => {
+    const hint = { description: 'd', language: 'Go' };
+    const { c, ports } = setup(hint);
+    c.toggle();
+    expect(ports[0]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref, hint });
   });
 
   it('delta는 파싱해 streaming, done이면 연결을 닫는다', () => {

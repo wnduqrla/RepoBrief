@@ -3,7 +3,7 @@ import { SummarizeError } from './errors';
 import type { Locale } from './i18n';
 import { buildRequestBody, type GeminiRequestBody } from './prompt';
 import { isCompleteSummary, parseSections } from './sections';
-import type { ModelId, RepoContext, RepoRef, SummarizeEvent } from './types';
+import type { ModelId, RepoContext, RepoHint, RepoRef, SummarizeEvent } from './types';
 
 /** 요약 한 번에 허용하는 최대 시간. 넘으면 network 오류로 끝낸다. */
 export const SUMMARIZE_TIMEOUT_MS = 30_000;
@@ -49,7 +49,7 @@ export interface SummarizeDeps {
   getApiKey(): Promise<string>;
   getModel(): Promise<ModelId>;
   getLocale(): Promise<Locale>;
-  loadContext(ref: RepoRef): Promise<RepoContext>;
+  loadContext(ref: RepoRef, hint?: RepoHint): Promise<RepoContext>;
   stream(apiKey: string, model: ModelId, body: GeminiRequestBody, signal: AbortSignal): AsyncIterable<string>;
   getCached(ref: RepoRef, model: ModelId, locale: Locale): Promise<CacheEntry | null>;
   setCached(ref: RepoRef, entry: CacheEntry): Promise<void>;
@@ -61,6 +61,7 @@ export async function summarize(
   deps: SummarizeDeps,
   emit: (e: SummarizeEvent) => void,
   signal: AbortSignal,
+  hint?: RepoHint,
 ): Promise<void> {
   // 사용자가 접으면(signal) 조용히 끝내고, 시간이 넘으면(timedOut) network 오류로 끝낸다.
   const inner = new AbortController();
@@ -96,7 +97,7 @@ export async function summarize(
       return send({ type: 'done', summary: cached.summary, model, lowInfo: cached.lowInfo, cached: true });
     }
 
-    const ctx = await untilAborted(deps.loadContext(ref), inner.signal);
+    const ctx = await untilAborted(deps.loadContext(ref, hint), inner.signal);
     if (stopped()) throw new DOMException('stopped', 'AbortError');
     send({ type: 'start', model });
 
@@ -155,9 +156,10 @@ export async function summarize(
 export async function prefetchIfNeeded(
   ref: RepoRef,
   deps: Pick<SummarizeDeps, 'getApiKey' | 'getModel' | 'getLocale' | 'getCached'>,
-  prefetch: (ref: RepoRef) => void,
+  prefetch: (ref: RepoRef, hint?: RepoHint) => void,
+  hint?: RepoHint,
 ): Promise<void> {
   if (!(await deps.getApiKey())) return;
   if (await deps.getCached(ref, await deps.getModel(), await deps.getLocale())) return;
-  prefetch(ref);
+  prefetch(ref, hint);
 }

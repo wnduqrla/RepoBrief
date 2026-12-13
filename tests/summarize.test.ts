@@ -39,6 +39,20 @@ describe('summarize', () => {
     expect(deps.loadContext).not.toHaveBeenCalled();
   });
 
+  it('hint를 loadContext로 넘긴다', async () => {
+    const deps = makeDeps();
+    const hint = { description: 'd', language: 'Go' };
+    await summarize(ref, deps, () => {}, new AbortController().signal, hint);
+    expect(deps.loadContext).toHaveBeenCalledWith(ref, hint);
+  });
+
+  it('prefetchIfNeeded가 hint를 prefetch로 넘긴다', async () => {
+    const prefetch = vi.fn();
+    const hint = { description: 'd' };
+    await prefetchIfNeeded(ref, makeDeps(), prefetch, hint);
+    expect(prefetch).toHaveBeenCalledWith(ref, hint);
+  });
+
   it('캐시 있으면 즉시 done cached', async () => {
     const entry: CacheEntry = { summary, model: 'gemini-3.1-flash-lite', locale: 'ko', lowInfo: false, createdAt: 1 };
     const deps = makeDeps({ getCached: vi.fn(async () => entry) });
@@ -186,7 +200,7 @@ describe('prefetchIfNeeded', () => {
   it('캐시에 없으면 미리 받는다', async () => {
     const prefetch = vi.fn();
     await prefetchIfNeeded(ref, makeDeps(), prefetch);
-    expect(prefetch).toHaveBeenCalledWith(ref);
+    expect(prefetch).toHaveBeenCalledWith(ref, undefined);
   });
 
   it('키가 없으면 미리 받지 않는다', async () => {

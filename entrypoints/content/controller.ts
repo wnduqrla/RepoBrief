@@ -1,6 +1,6 @@
 import type { PanelState } from '@/components/summary-panel';
 import { parseSections } from '@/lib/sections';
-import type { ModelId, RepoRef, SummarizeEvent, SummarizeRequest } from '@/lib/types';
+import type { ModelId, RepoHint, RepoRef, SummarizeEvent, SummarizeRequest } from '@/lib/types';
 
 /** browser.runtime.Port 중 우리가 쓰는 부분 */
 export interface PortLike {
@@ -12,6 +12,8 @@ export interface PortLike {
 
 export interface SummaryControllerOptions {
   ref: RepoRef;
+  /** 레포 페이지에서 읽은 설명·언어 */
+  hint?: RepoHint;
   connect(): PortLike;
   panel: { render(state: PanelState): void; setVisible(visible: boolean): void };
   button: { setExpanded(expanded: boolean): void };
@@ -89,7 +91,7 @@ export function createSummaryController(o: SummaryControllerOptions): { toggle()
       port = null;
       o.panel.render(errorState('network'));
     });
-    p.postMessage({ type: 'summarize', ref: o.ref });
+    p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint });
   }
 
   function close() {

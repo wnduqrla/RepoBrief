@@ -42,6 +42,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): P
 
   const controller = createSummaryController({
     ref: target.ref,
+    hint: target.hint,
     connect: () => browser.runtime.connect({ name: SUMMARIZE_PORT }) as unknown as PortLike,
     panel,
     button,
@@ -74,7 +75,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget): P
         parent.style.alignItems = 'flex-start';
       }
       container.append(button.el);
-      onHoverIntent(button.el, HOVER_INTENT_MS, () => send({ type: 'prefetch', ref: target.ref }));
+      onHoverIntent(button.el, HOVER_INTENT_MS, () => send({ type: 'prefetch', ref: target.ref, hint: target.hint }));
     },
   });
   buttonUi.mount();

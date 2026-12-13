@@ -44,8 +44,8 @@ export type SummarizeEvent =
   | { type: 'done'; summary: Summary; model: ModelId; lowInfo: boolean; cached: boolean }
   | { type: 'error'; kind: ErrorKind; retryAfterSec?: number; detail?: string };
 
-export type SummarizeRequest = { type: 'summarize'; ref: RepoRef };
+export type SummarizeRequest = { type: 'summarize'; ref: RepoRef; hint?: RepoHint };
 
-export type BgMessage = { type: 'prefetch'; ref: RepoRef } | { type: 'open-options' };
+export type BgMessage = { type: 'prefetch'; ref: RepoRef; hint?: RepoHint } | { type: 'open-options' };
 
 export const SUMMARIZE_PORT = 'grs-summarize';

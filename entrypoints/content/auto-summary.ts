@@ -1,6 +1,7 @@
 /** 요소가 화면에 보이는지 알려 준다. 실제 구현은 index.ts의 IntersectionObserver. */
 export interface VisibilityWatcher {
-  watch(el: Element, cb: (visible: boolean) => void): void;
+  /** onRemoved: 요소가 문서에서 빠져(SPA 이동 등) 관찰을 끝냈다. */
+  watch(el: Element, cb: (visible: boolean) => void, onRemoved?: () => void): void;
 }
 
 interface Card {
@@ -18,7 +19,8 @@ export function createAutoSummary(o: {
   isEnabled(): boolean;
   setTimeout(fn: () => void, ms: number): unknown;
 }): {
-  register(key: string, el: Element, open: () => void): void;
+  /** onRemoved: 카드가 사라졌다. 끝나지 않은 자동 요청을 끊었으면 true(돌아오면 다시 연다). */
+  register(key: string, el: Element, open: () => void, onRemoved?: () => boolean): void;
   paused(key: string, retryAfterSec?: number): void;
   rateLimited(retryAfterSec: number): void;
   markOpened(key: string): void;
@@ -54,16 +56,23 @@ export function createAutoSummary(o: {
   }
 
   return {
-    register(key, el, open) {
+    register(key, el, open, onRemoved) {
       const card: Card = { key, open };
-      o.watcher.watch(el, (isVisible) => {
-        if (!isVisible) {
+      o.watcher.watch(
+        el,
+        (isVisible) => {
+          if (!isVisible) {
+            visible.delete(card);
+            return;
+          }
+          visible.add(card);
+          tryOpen(card);
+        },
+        () => {
           visible.delete(card);
-          return;
-        }
-        visible.add(card);
-        tryOpen(card);
-      });
+          if (onRemoved?.()) opened.delete(key);
+        },
+      );
     },
 
     paused(key, retryAfterSec) {

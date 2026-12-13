@@ -3,7 +3,13 @@ import { createAutoSummary, type VisibilityWatcher } from '@/entrypoints/content
 
 function setup(enabled = true) {
   const cbs = new Map<Element, (visible: boolean) => void>();
-  const watcher: VisibilityWatcher = { watch: (el, cb) => cbs.set(el, cb) };
+  const removers = new Map<Element, (() => void) | undefined>();
+  const watcher: VisibilityWatcher = {
+    watch: (el, cb, onRemoved) => {
+      cbs.set(el, cb);
+      removers.set(el, onRemoved);
+    },
+  };
   const timers: { fn: () => void; ms: number }[] = [];
   const state = { enabled };
   const auto = createAutoSummary({
@@ -11,11 +17,17 @@ function setup(enabled = true) {
     isEnabled: () => state.enabled,
     setTimeout: (fn, ms) => timers.push({ fn, ms }),
   });
-  const card = (key: string) => {
+  const card = (key: string, onRemoved?: () => boolean) => {
     const el = document.createElement('article');
     const open = vi.fn();
-    auto.register(key, el, open);
-    return { el, open, show: () => cbs.get(el)!(true), hide: () => cbs.get(el)!(false) };
+    auto.register(key, el, open, onRemoved);
+    return {
+      el,
+      open,
+      show: () => cbs.get(el)!(true),
+      hide: () => cbs.get(el)!(false),
+      remove: () => removers.get(el)?.(),
+    };
   };
   return { auto, card, timers, state };
 }
@@ -178,5 +190,30 @@ describe('createAutoSummary', () => {
     auto.enabledChanged();
     expect(a.open).toHaveBeenCalledOnce();
     expect(b.open).not.toHaveBeenCalled();
+  });
+
+  it('카드가 사라지면 진행 중인 자동 요청을 끊는다', () => {
+    const { auto, card, timers } = setup();
+    // 아직 끝나지 않은 자동 요청: 끊고, 돌아오면 다시 열 수 있게 기억에서 뺀다
+    const inFlight = vi.fn(() => true);
+    const a = card('o/r', inFlight);
+    a.show();
+    a.remove();
+    expect(inFlight).toHaveBeenCalledOnce();
+    // 사라진 카드는 재개 때 열지 않는다
+    auto.rateLimited(1);
+    timers[0]!.fn();
+    expect(a.open).toHaveBeenCalledOnce();
+    const back = card('o/r');
+    back.show();
+    expect(back.open).toHaveBeenCalledOnce();
+
+    // 이미 끝난 요청: 기억은 그대로라 다시 열지 않는다
+    const b = card('x/y', () => false);
+    b.show();
+    b.remove();
+    const bBack = card('x/y');
+    bBack.show();
+    expect(bBack.open).not.toHaveBeenCalled();
   });
 });

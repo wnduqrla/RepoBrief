@@ -63,6 +63,8 @@ interface Batch {
 
 const stopped = () => new DOMException('stopped', 'AbortError');
 
+const closedOnly = (blocks: Map<string, RepoBlock>) => new Map([...blocks].filter(([, b]) => b.closed));
+
 const isRateLimit = (e: unknown): e is SummarizeError =>
   e instanceof SummarizeError && (e.kind === 'rate-limited' || e.kind === 'github-rate-limited');
 
@@ -142,7 +144,7 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
 
   function detach(entry: Entry, l: Listener) {
     entry.listeners.delete(l);
-    if (entry.listeners.size || entry.settled) return;
+    if (entry.listeners.size) return;
     const batch = entry.batch;
     if (!batch) {
       // 아직 대기 중이면 묶음에서 뺀다.
@@ -153,6 +155,7 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
     }
     // 진행 중이면 이 레포 이벤트만 끊는다. 결과는 계속 받아 캐시에 저장한다.
     // 묶음에서 아직 안 끝난 레포를 아무도 기다리지 않으면 Gemini 요청을 멈춘다.
+    // 이 레포가 이미 확정(캐시 저장 중)이어도 나머지 레포를 보고 판단한다.
     const pending = batch.entries.filter((e) => !e.settled);
     if (pending.every((e) => e.listeners.size === 0)) {
       pending.forEach((e) => entries.get(e.key) === e && entries.delete(e.key));
@@ -233,15 +236,16 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
 
     try {
       // 모델·언어는 보낼 때 읽는다.
-      const apiKey = await deps.getApiKey();
+      // 저장소 읽기가 멈춰도 시간 제한 안에 자리를 비우도록 묶음 signal에 묶는다.
+      const apiKey = await untilAborted(deps.getApiKey(), ctrl.signal);
       if (!apiKey) {
         return list.forEach((e) => {
           dropAuto(e, { type: 'paused' });
           finish(e, { type: 'error', kind: 'no-key' });
         });
       }
-      const model = await deps.getModel();
-      const locale = await deps.getLocale();
+      const model = await untilAborted(deps.getModel(), ctrl.signal);
+      const locale = await untilAborted(deps.getLocale(), ctrl.signal);
 
       const loaded = await Promise.all(
         list.map((e) =>
@@ -296,7 +300,11 @@ export function createBatcher(deps: SummarizeDeps): { submit(job: BatchJob): voi
         } catch (e) {
           const retryable =
             e instanceof SummarizeError && e.kind === 'busy' && text === '' && attempt < BUSY_RETRY_DELAYS_MS.length;
-          if (!retryable) throw e;
+          if (!retryable) {
+            // 실패 전에 닫힌 블록은 확정한다. 받는 중이라 미뤄 둔 마지막 구분줄까지 본다.
+            await distribute(closedOnly(splitBlocks(text, refs)), false);
+            throw e;
+          }
           stage = 'retry-wait';
           await sleep(BUSY_RETRY_DELAYS_MS[attempt]!, ctrl.signal);
         }

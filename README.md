@@ -24,7 +24,7 @@ Optional: turn on auto summary in settings (off by default) to summarize the rep
 ## Privacy
 
 - Your API key stays in this browser and is only sent to Google Gemini.
-- READMEs come from `raw.githubusercontent.com`; `api.github.com` is used only when a README can't be found or the card shows no description or language. The description and language shown on the page plus the README are sent to Gemini when you click Summarize or, if you turn on auto summary, for repos visible on screen (several may share one request). No server, no analytics.
+- READMEs come from `raw.githubusercontent.com`; `api.github.com` is used only when a README can't be found or the card shows no description or language. The description and language shown on the page plus the README are sent to Gemini when you click Summarize or, if you turn on auto summary, for repos visible on screen; several repos may share one request. No server, no analytics.
 - On the Gemini free tier, requests may be used to improve Google products. [Privacy policy](https://wnduqrla.github.io/RepoBrief/privacy/?lang=en)
 
 ## License

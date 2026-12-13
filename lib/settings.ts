@@ -7,6 +7,9 @@ export const apiKeyItem = storage.defineItem<string>('local:geminiApiKey', { fal
 
 export const modelItem = storage.defineItem<ModelId>('local:model', { fallback: DEFAULT_MODEL });
 
+/** 피드·트렌딩에서 보이는 레포를 버튼 없이 자동으로 요약할지. */
+export const autoSummaryItem = storage.defineItem<boolean>('local:autoSummary', { fallback: false });
+
 /** 사용자가 고른 언어. 고르지 않았으면 null이고 브라우저 언어를 따른다. */
 export const languageItem = storage.defineItem<Locale | null>('local:language', { fallback: null });
 

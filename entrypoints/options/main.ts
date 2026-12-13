@@ -4,7 +4,7 @@ import { logoMark } from '@/components/logo';
 import { clearCache, countCached } from '@/lib/cache';
 import { LOCALES, messages, type Locale } from '@/lib/i18n';
 import { DEFAULT_MODEL, MODELS } from '@/lib/models';
-import { apiKeyItem, getLocale, languageItem, modelItem } from '@/lib/settings';
+import { apiKeyItem, autoSummaryItem, getLocale, languageItem, modelItem } from '@/lib/settings';
 import type { ModelId } from '@/lib/types';
 import { saveSettings } from './form';
 
@@ -30,6 +30,7 @@ const keyInput = $<HTMLInputElement>('apiKey');
 const keyWrap = $('keyWrap');
 const saveBtn = $<HTMLButtonElement>('save');
 const languageSelect = $<HTMLSelectElement>('language');
+const autoSummary = $<HTMLInputElement>('autoSummary');
 const toggleKey = $<HTMLButtonElement>('toggleKey');
 
 let locale: Locale = 'ko';
@@ -138,7 +139,8 @@ async function refreshCacheCount() {
 }
 
 void (async () => {
-  const [key, model] = await Promise.all([apiKeyItem.getValue(), modelItem.getValue()]);
+  const [key, model, auto] = await Promise.all([apiKeyItem.getValue(), modelItem.getValue(), autoSummaryItem.getValue()]);
+  autoSummary.checked = auto;
   locale = await getLocale();
   keyInput.value = key;
   connected = Boolean(key);
@@ -152,6 +154,9 @@ toggleKey.addEventListener('click', () => {
 });
 
 keyInput.addEventListener('input', () => showResult(null));
+
+// 저장 버튼과 무관하게 바뀌는 즉시 저장한다.
+autoSummary.addEventListener('change', () => void autoSummaryItem.setValue(autoSummary.checked));
 
 languageSelect.addEventListener('change', async () => {
   locale = languageSelect.value as Locale;

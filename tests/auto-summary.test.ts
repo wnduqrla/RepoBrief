@@ -83,6 +83,27 @@ describe('createAutoSummary', () => {
     expect(timers).toHaveLength(2);
   });
 
+  it('한도 오류는 그 카드를 다시 열지 않고 나머지를 재개한다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('x/y');
+    a.show();
+    auto.rateLimited(30);
+    expect(timers).toHaveLength(1);
+    expect(timers[0]!.ms).toBe(30_000);
+    b.show(); // 멈춘 동안 보인 카드는 백그라운드가 paused로 돌려준다
+    auto.paused('x/y', 28);
+    auto.rateLimited(30);
+    expect(timers).toHaveLength(1); // 예약은 한 번만
+
+    timers[0]!.fn();
+    expect(a.open).toHaveBeenCalledOnce(); // 오류를 보여 주는 박스는 그대로 둔다
+    expect(b.open).toHaveBeenCalledTimes(2);
+
+    auto.rateLimited(5);
+    expect(timers).toHaveLength(2);
+  });
+
   it('재시도 없는 paused(키 없음)는 다시 열지 않는다', () => {
     const { auto, card, timers } = setup();
     const a = card('o/r');

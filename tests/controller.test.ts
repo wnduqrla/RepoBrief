@@ -27,6 +27,7 @@ function setup(hint?: { description?: string; language?: string | null }) {
   const expanded: boolean[] = [];
   const openOptions = vi.fn();
   const onPaused = vi.fn();
+  const onRateLimited = vi.fn();
   const c = createSummaryController({
     ref,
     hint,
@@ -40,8 +41,9 @@ function setup(hint?: { description?: string; language?: string | null }) {
     openOptions,
     getModel: () => 'gemini-3.1-flash-lite',
     onPaused,
+    onRateLimited,
   });
-  return { c, ports, states, visible, expanded, openOptions, onPaused };
+  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited };
 }
 
 describe('createSummaryController', () => {
@@ -196,33 +198,39 @@ describe('createSummaryController', () => {
     expect(states).toHaveLength(n);
   });
 
-  it('자동으로 연 상자가 한도 오류를 받으면 paused처럼 접는다', () => {
-    const { c, ports, states, visible, expanded, onPaused } = setup();
+  it('자동으로 연 상자도 한도 오류는 보여 주고 재개를 예약한다', () => {
+    const { c, ports, states, visible, expanded, onPaused, onRateLimited } = setup();
     c.open({ auto: true });
     ports[0]!.emit({ type: 'error', kind: 'rate-limited', retryAfterSec: 20 });
-    expect(states.some((s) => s.status === 'error')).toBe(false);
-    expect(visible.at(-1)).toBe(false);
-    expect(expanded.at(-1)).toBe(false);
-    expect(onPaused).toHaveBeenLastCalledWith(20);
+    expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'rate-limited', retryAfterSec: 20 });
+    expect(visible.at(-1)).toBe(true);
+    expect(expanded.at(-1)).toBe(true);
+    expect(ports[0]!.disconnect).toHaveBeenCalled();
+    expect(onRateLimited).toHaveBeenLastCalledWith(20);
+    expect(onPaused).not.toHaveBeenCalled();
 
+    // 다시 시도 없이 접었다 열면 새 요청(클릭)
+    c.toggle();
     c.open({ auto: true });
     ports[1]!.emit({ type: 'error', kind: 'github-rate-limited' });
-    expect(states.some((s) => s.status === 'error')).toBe(false);
-    expect(onPaused).toHaveBeenLastCalledWith(RATE_LIMIT_PAUSE_DEFAULT_SEC);
+    expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'github-rate-limited' });
+    expect(onRateLimited).toHaveBeenLastCalledWith(RATE_LIMIT_PAUSE_DEFAULT_SEC);
 
-    // 다른 오류는 자동으로 열었어도 그대로 보여 준다
+    // 다른 오류는 재개를 예약하지 않는다
+    c.toggle();
     c.open({ auto: true });
     ports[2]!.emit({ type: 'error', kind: 'busy' });
     expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'busy' });
-    expect(onPaused).toHaveBeenCalledTimes(2);
+    expect(onRateLimited).toHaveBeenCalledTimes(2);
   });
 
   it('직접 연 상자의 한도 오류는 지금처럼 보여 준다', () => {
-    const { c, ports, states, onPaused } = setup();
+    const { c, ports, states, onPaused, onRateLimited } = setup();
     c.toggle();
     ports[0]!.emit({ type: 'error', kind: 'rate-limited', retryAfterSec: 20 });
     expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'rate-limited', retryAfterSec: 20 });
     expect(onPaused).not.toHaveBeenCalled();
+    expect(onRateLimited).not.toHaveBeenCalled();
   });
 
   it('자동으로 연 상자의 다시 시도는 직접 요청으로 보낸다', () => {

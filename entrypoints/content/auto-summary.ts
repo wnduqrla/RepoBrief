@@ -20,6 +20,7 @@ export function createAutoSummary(o: {
 }): {
   register(key: string, el: Element, open: () => void): void;
   paused(key: string, retryAfterSec?: number): void;
+  rateLimited(retryAfterSec: number): void;
   enabledChanged(): void;
 } {
   /** 자동으로 연(또는 진행 중인) 레포 */
@@ -38,6 +39,16 @@ export function createAutoSummary(o: {
     for (const card of visible) tryOpen(card);
   }
 
+  /** 한도가 풀릴 시각에 보이는 미처리 카드를 다시 연다. 이미 예약돼 있으면 그대로 둔다. */
+  function scheduleResume(retryAfterSec: number) {
+    if (retryScheduled) return;
+    retryScheduled = true;
+    o.setTimeout(() => {
+      retryScheduled = false;
+      openVisible();
+    }, retryAfterSec * 1000);
+  }
+
   return {
     register(key, el, open) {
       const card: Card = { key, open };
@@ -54,12 +65,12 @@ export function createAutoSummary(o: {
     paused(key, retryAfterSec) {
       // 열지 못했으니 기억에서 뺀다. 재시도 시각이 없으면(키 없음) 다시 보이거나 설정이 바뀔 때까지 기다린다.
       opened.delete(key);
-      if (retryAfterSec === undefined || retryScheduled) return;
-      retryScheduled = true;
-      o.setTimeout(() => {
-        retryScheduled = false;
-        openVisible();
-      }, retryAfterSec * 1000);
+      if (retryAfterSec !== undefined) scheduleResume(retryAfterSec);
+    },
+
+    rateLimited(retryAfterSec) {
+      // 그 카드는 오류를 펼쳐 보여 주고 있으니(사용자가 직접 다시 시도) 기억에 남겨 두고, 재개만 예약한다.
+      scheduleResume(retryAfterSec);
     },
 
     enabledChanged() {

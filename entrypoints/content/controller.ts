@@ -22,9 +22,11 @@ export interface SummaryControllerOptions {
   getModel(): ModelId;
   /** 자동 요청이 한도로 멈춰 박스를 조용히 접었다. retryAfterSec이 없으면 다시 시도하지 않는다. */
   onPaused?(retryAfterSec?: number): void;
+  /** 자동으로 연 박스가 한도 오류를 받았다(오류는 박스에 그대로 보여 준다). 이 시간 뒤 자동 요약을 재개한다. */
+  onRateLimited?(retryAfterSec: number): void;
 }
 
-/** 자동으로 연 박스가 받으면 오류 대신 멈춤으로 다루는 한도 오류 */
+/** 자동으로 연 박스가 받으면 자동 요약 재개를 예약하는 한도 오류 */
 const LIMIT_ERRORS: ReadonlySet<ErrorKind> = new Set(['rate-limited', 'github-rate-limited']);
 /** 한도 오류에 재시도 시각이 없을 때(raw 한도 등) 기다리는 시간. `lib/batcher.ts`의 RATE_LIMIT_PAUSE_DEFAULT_SEC와 같다(백그라운드 코드를 content 번들에 끌어오지 않으려고 따로 둔다). */
 const DEFAULT_PAUSE_SEC = 60;
@@ -101,13 +103,10 @@ export function createSummaryController(o: SummaryControllerOptions): {
           // 원인을 콘솔에 남겨 버그 제보·디버깅에 쓴다(키 같은 민감 정보는 detail에 들어가지 않는다).
           // warn이 아니라 info: 크롬 확장 '오류' 페이지에 쌓여 사용자가 놀라지 않게.
           if (e.detail) console.info(`[RepoBrief] ${o.ref.owner}/${o.ref.name} 요약 실패:`, e.kind, e.detail);
-          // 자동으로 연 박스는 한도에 걸리면 오류를 펼치지 않고 paused처럼 접는다(묶음 단위로 한도에 걸리므로).
-          if (auto && LIMIT_ERRORS.has(e.kind)) {
-            pause(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
-            break;
-          }
           o.panel.render(errorState(e.kind, e.retryAfterSec));
           finish(p);
+          // 자동으로 연 박스도 한도 오류는 지금처럼 보여 주고, 한도가 풀리면 나머지 카드의 자동 요약을 재개한다.
+          if (auto && LIMIT_ERRORS.has(e.kind)) o.onRateLimited?.(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
           break;
       }
     });

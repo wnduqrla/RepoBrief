@@ -1,6 +1,6 @@
 import { SummarizeError } from './errors';
 import { getCachedRepoContext, setCachedRepoContext } from './cache';
-import type { RepoContext, RepoRef } from './types';
+import type { RepoContext, RepoHint, RepoRef } from './types';
 
 export const README_MAX_CHARS = 8000;
 export const LOW_INFO_MIN_CHARS = 200;
@@ -46,7 +46,7 @@ export function cleanReadme(markdown: string, maxChars: number = README_MAX_CHAR
 
 const API = 'https://api.github.com/repos';
 const RAW = 'https://raw.githubusercontent.com';
-const README_FILES = ['README.md', 'README.MD', 'README.markdown', 'README.rst', 'README.txt', 'README'] as const;
+export const README_FILES = ['README.md', 'readme.md', 'Readme.md', 'README.MD', 'README.markdown', 'README.rst', 'README.txt', 'README'] as const;
 
 function rateLimitError(res: Response): SummarizeError | null {
   if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
@@ -59,11 +59,38 @@ function rateLimitError(res: Response): SummarizeError | null {
   return null;
 }
 
-export async function fetchRepoContext(ref: RepoRef, fetchFn: typeof fetch = fetch): Promise<RepoContext> {
-  const base = `${API}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}`;
-  let repoRes: Response;
+/** raw.githubusercontent.com에서 README를 찾는다. 없으면 null. 403·429면 github-rate-limited. */
+async function fetchRawReadme(ref: RepoRef, fetchFn: typeof fetch): Promise<string | null> {
+  const base = `${RAW}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}/HEAD`;
+  for (const file of README_FILES) {
+    const res = await fetchFn(`${base}/${file}`);
+    if (res.ok) return cleanReadme(await res.text());
+    if (res.status === 403 || res.status === 429) throw new SummarizeError('github-rate-limited');
+    if (res.status !== 404) return null;
+  }
+  return null;
+}
+
+export async function fetchRepoContext(
+  ref: RepoRef,
+  fetchFn: typeof fetch = fetch,
+  hint?: RepoHint,
+): Promise<RepoContext> {
+  let readme: string | null;
+  let repoRes: Response | null = null;
   try {
-    repoRes = await fetchFn(base, {
+    readme = await fetchRawReadme(ref, fetchFn);
+    if (readme !== null && hint) {
+      return {
+        ref,
+        description: hint.description ?? '',
+        topics: [],
+        language: hint.language ?? null,
+        readme,
+        lowInfo: readme.length < LOW_INFO_MIN_CHARS,
+      };
+    }
+    repoRes = await fetchFn(`${API}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}`, {
       headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     });
   } catch (e) {
@@ -80,51 +107,35 @@ export async function fetchRepoContext(ref: RepoRef, fetchFn: typeof fetch = fet
     description?: string | null;
     topics?: string[];
     language?: string | null;
-    default_branch?: string;
+    private?: boolean;
   };
-  let readme = '';
-  if (repo.default_branch) {
-    const branch = repo.default_branch.split('/').map(encodeURIComponent).join('/');
-    const readmeBase = `${RAW}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}/${branch}`;
-    try {
-      for (const file of README_FILES) {
-        const readmeRes = await fetchFn(`${readmeBase}/${file}`);
-        if (readmeRes.ok) {
-          readme = cleanReadme(await readmeRes.text());
-          break;
-        }
-        if (readmeRes.status !== 404) break;
-      }
-    } catch (e) {
-      if (e instanceof TypeError) throw new SummarizeError('network');
-      throw e;
-    }
-  }
+  if (repo.private === true) throw new SummarizeError('private');
 
+  const text = readme ?? '';
   return {
     ref,
-    description: repo.description ?? '',
+    description: repo.description ?? hint?.description ?? '',
     topics: repo.topics ?? [],
-    language: repo.language ?? null,
-    readme,
-    lowInfo: readme.length < LOW_INFO_MIN_CHARS,
+    language: repo.language ?? hint?.language ?? null,
+    readme: text,
+    lowInfo: text.length < LOW_INFO_MIN_CHARS,
   };
 }
 
 export function createRepoContextLoader(fetchFn: typeof fetch = fetch): {
-  load(ref: RepoRef): Promise<RepoContext>;
-  prefetch(ref: RepoRef): void;
+  load(ref: RepoRef, hint?: RepoHint): Promise<RepoContext>;
+  prefetch(ref: RepoRef, hint?: RepoHint): void;
 } {
   const memo = new Map<string, Promise<RepoContext>>();
 
-  function load(ref: RepoRef): Promise<RepoContext> {
+  function load(ref: RepoRef, hint?: RepoHint): Promise<RepoContext> {
     const key = `${ref.owner}/${ref.name}`.toLowerCase();
     let p = memo.get(key);
     if (!p) {
       p = (async () => {
         const cached = await getCachedRepoContext(ref).catch(() => null);
         if (cached) return cached;
-        const context = await fetchRepoContext(ref, fetchFn);
+        const context = await fetchRepoContext(ref, fetchFn, hint);
         await setCachedRepoContext(ref, context).catch(() => {});
         return context;
       })();
@@ -136,8 +147,8 @@ export function createRepoContextLoader(fetchFn: typeof fetch = fetch): {
 
   return {
     load,
-    prefetch(ref) {
-      load(ref).catch(() => {});
+    prefetch(ref, hint) {
+      load(ref, hint).catch(() => {});
     },
   };
 }

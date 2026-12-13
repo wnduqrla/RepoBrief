@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { cleanReadme, createRepoContextLoader, fetchRepoContext } from '@/lib/readme';
+import { README_FILES, cleanReadme, createRepoContextLoader, fetchRepoContext } from '@/lib/readme';
 
 const ref = { owner: 'o', name: 'r' };
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), { status: 200, ...init });
 
 /** 레포 요청과 README 요청에 각각 다른 응답을 주는 가짜 fetch */
-function fakeFetch(repo: () => Response, readme: () => Response) {
-  return vi.fn(async (url: string) => (url.startsWith('https://raw.githubusercontent.com/') ? readme() : repo()));
+function fakeFetch(repo: () => Response, readme: (url: string) => Response) {
+  return vi.fn(async (url: string) => (url.startsWith('https://raw.githubusercontent.com/') ? readme(url) : repo()));
 }
 
 describe('cleanReadme', () => {
@@ -46,20 +46,135 @@ describe('cleanReadme', () => {
 });
 
 describe('fetchRepoContext', () => {
-  it('레포 404면 private 오류', async () => {
-    const f = fakeFetch(() => new Response('', { status: 404 }), () => new Response('# hi'));
-    await expect(fetchRepoContext(ref, f as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'private' });
+  const isRaw = (u: string) => u.startsWith('https://raw.githubusercontent.com/');
+  const isApi = (u: string) => u.startsWith('https://api.github.com/');
+  const urls = (f: ReturnType<typeof vi.fn>) => (f.mock.calls as unknown as [string][]).map(([u]) => u);
+  const notFound = () => new Response('', { status: 404 });
+  const body = 'This project does something useful. '.repeat(10);
+
+  it('README와 hint가 있으면 API를 부르지 않는다', async () => {
+    const f = fakeFetch(() => json({ description: 'api', language: 'Go' }), () => new Response(body));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, { description: 'hint d', language: 'Rust' });
+    expect(ctx).toEqual({
+      ref,
+      description: 'hint d',
+      topics: [],
+      language: 'Rust',
+      readme: body.trim(),
+      lowInfo: false,
+    });
+    expect(urls(f).filter(isApi)).toHaveLength(0);
+  });
+
+  it('hint에 값이 없으면 빈 설명과 null 언어', async () => {
+    const f = fakeFetch(() => json({}), () => new Response(body));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, {});
+    expect(ctx.description).toBe('');
+    expect(ctx.language).toBeNull();
+  });
+
+  it('raw 주소는 브랜치 대신 HEAD를 쓴다', async () => {
+    const f = fakeFetch(() => json({}), () => new Response(body));
+    await fetchRepoContext(ref, f as unknown as typeof fetch, {});
+    expect(urls(f)[0]).toBe('https://raw.githubusercontent.com/o/r/HEAD/README.md');
+  });
+
+  it('소문자 readme.md도 찾는다', async () => {
+    const f = vi.fn(async (url: string) => (url.endsWith('/readme.md') ? new Response(body) : notFound()));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, {});
+    expect(ctx.readme).toBe(body.trim());
+    expect(urls(f)).toEqual([
+      'https://raw.githubusercontent.com/o/r/HEAD/README.md',
+      'https://raw.githubusercontent.com/o/r/HEAD/readme.md',
+    ]);
+  });
+
+  it('owner와 name은 URL 인코딩한다', async () => {
+    const f = fakeFetch(() => json({}), () => new Response(body));
+    await fetchRepoContext({ owner: 'my org', name: 'repo name' }, f as unknown as typeof fetch, {});
+    expect(urls(f)[0]).toBe('https://raw.githubusercontent.com/my%20org/repo%20name/HEAD/README.md');
+  });
+
+  it('일반적이지 않은 README 파일 이름도 찾는다', async () => {
+    const f = vi.fn(async (url: string) => (url.endsWith('/README.rst') ? new Response('Project documentation') : notFound()));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, {});
+    expect(ctx.readme).toBe('Project documentation');
+    expect(urls(f)).toHaveLength(README_FILES.indexOf('README.rst') + 1);
+  });
+
+  it('README가 하나도 없으면 API로 설명을 보충하고 lowInfo', async () => {
+    const f = fakeFetch(() => json({ description: 'api d', topics: ['t'], language: 'Go' }), notFound);
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, { description: 'hint d', language: 'Rust' });
+    expect(ctx).toEqual({ ref, description: 'api d', topics: ['t'], language: 'Go', readme: '', lowInfo: true });
+    expect(urls(f).filter(isRaw)).toHaveLength(README_FILES.length);
+    expect(urls(f).filter(isApi)).toEqual(['https://api.github.com/repos/o/r']);
+  });
+
+  it('API에 설명이 없으면 hint 값을 쓴다', async () => {
+    const f = fakeFetch(() => json({ description: null, language: null }), notFound);
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, { description: 'hint d', language: 'Rust' });
+    expect(ctx.description).toBe('hint d');
+    expect(ctx.language).toBe('Rust');
+  });
+
+  it('raw 전부 404이고 API도 404면 private', async () => {
+    const f = fakeFetch(() => new Response('', { status: 404 }), notFound);
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch, {})).rejects.toMatchObject({ kind: 'private' });
+  });
+
+  it('API가 private: true면 private', async () => {
+    const f = fakeFetch(() => json({ private: true, description: 'd' }), notFound);
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch, {})).rejects.toMatchObject({ kind: 'private' });
+  });
+
+  it('raw가 429면 github-rate-limited (API 호출 없음)', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('', { status: 429 }));
+    const err = await fetchRepoContext(ref, f as unknown as typeof fetch, {}).catch((e) => e);
+    expect(err.kind).toBe('github-rate-limited');
+    expect(err.retryAfterSec).toBeUndefined();
+    expect(urls(f).filter(isApi)).toHaveLength(0);
+  });
+
+  it('raw가 403이면 github-rate-limited', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('', { status: 403 }));
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'github-rate-limited' });
+  });
+
+  it('raw가 그 밖의 오류 상태면 README 없이 API로 넘어간다', async () => {
+    const f = fakeFetch(() => json({ description: 'api d' }), () => new Response('', { status: 500 }));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, {});
+    expect(ctx.readme).toBe('');
+    expect(urls(f).filter(isRaw)).toHaveLength(1);
+    expect(ctx.description).toBe('api d');
+  });
+
+  it('hint 없이 README를 찾으면 API로 설명을 받는다', async () => {
+    const f = fakeFetch(
+      () => json({ description: 'api d', topics: ['t'], language: 'Go' }),
+      () => new Response(`![x](y.png)\n${body}`),
+    );
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch);
+    expect(ctx).toEqual({ ref, description: 'api d', topics: ['t'], language: 'Go', readme: body.trim(), lowInfo: false });
+    const calls = f.mock.calls as unknown as [string, RequestInit][];
+    const repoCall = calls.find(([u]) => u === 'https://api.github.com/repos/o/r')!;
+    expect(repoCall[1].headers).toMatchObject({ Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+    expect(calls.filter(([u]) => isApi(u))).toHaveLength(1);
   });
 
   it('rate limit이면 github-rate-limited와 남은 초', async () => {
     const reset = Math.floor(Date.now() / 1000) + 30;
     const limited = () =>
       new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) } });
-    const f = fakeFetch(limited, limited);
+    const f = fakeFetch(limited, notFound);
     const err = await fetchRepoContext(ref, f as unknown as typeof fetch).catch((e) => e);
     expect(err.kind).toBe('github-rate-limited');
     expect(err.retryAfterSec).toBeGreaterThanOrEqual(29);
     expect(err.retryAfterSec).toBeLessThanOrEqual(30);
+  });
+
+  it('API 오류 상태면 unknown', async () => {
+    const f = fakeFetch(() => new Response('', { status: 500 }), notFound);
+    await expect(fetchRepoContext(ref, f as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'unknown' });
   });
 
   it('네트워크 오류면 network', async () => {
@@ -67,64 +182,6 @@ describe('fetchRepoContext', () => {
       throw new TypeError('Failed to fetch');
     });
     await expect(fetchRepoContext(ref, f as unknown as typeof fetch)).rejects.toMatchObject({ kind: 'network' });
-  });
-
-  it('README 404면 빈 readme와 lowInfo', async () => {
-    const f = fakeFetch(
-      () => json({ description: 'd', topics: ['t'], language: 'Go', default_branch: 'main' }),
-      () => new Response('', { status: 404 }),
-    );
-    expect(await fetchRepoContext(ref, f as unknown as typeof fetch)).toEqual({
-      ref,
-      description: 'd',
-      topics: ['t'],
-      language: 'Go',
-      readme: '',
-      lowInfo: true,
-    });
-  });
-
-  it('정상 README는 정리해서 넣고, 헤더를 보낸다', async () => {
-    const body = 'This project does something useful. '.repeat(10);
-    const f = fakeFetch(
-      () => json({ description: null, language: null, default_branch: 'main' }),
-      () => new Response(`![x](y.png)\n${body}`),
-    );
-    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch);
-    expect(ctx.readme).toBe(body.trim());
-    expect(ctx.lowInfo).toBe(false);
-    expect(ctx.description).toBe('');
-    expect(ctx.topics).toEqual([]);
-    const calls = f.mock.calls as unknown as [string, RequestInit][];
-    const repoCall = calls.find(([u]) => u === 'https://api.github.com/repos/o/r')!;
-    const readmeCall = calls.find(([u]) => u === 'https://raw.githubusercontent.com/o/r/main/README.md')!;
-    expect(repoCall[1].headers).toMatchObject({ Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
-    expect(readmeCall).toBeDefined();
-    expect(calls.filter(([u]) => u.startsWith('https://api.github.com/'))).toHaveLength(1);
-  });
-
-  it('레포 API 응답의 기본 브랜치와 URL 인코딩된 경로를 README 요청에 쓴다', async () => {
-    const f = fakeFetch(
-      () => json({ default_branch: 'feature/readme' }),
-      () => new Response('README contents'),
-    );
-    await fetchRepoContext({ owner: 'my org', name: 'repo name' }, f as unknown as typeof fetch);
-    expect(f).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/my%20org/repo%20name/feature/readme/README.md',
-    );
-  });
-
-  it('일반적이지 않은 README 파일 이름도 찾는다', async () => {
-    const f = vi.fn(async (url: string) => {
-      if (url.startsWith('https://raw.githubusercontent.com/') && url.endsWith('/README.rst')) {
-        return new Response('Project documentation');
-      }
-      if (url.startsWith('https://raw.githubusercontent.com/')) return new Response('', { status: 404 });
-      return json({ default_branch: 'main' });
-    });
-    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch);
-    expect(ctx.readme).toBe('Project documentation');
-    expect(f).toHaveBeenCalledTimes(5);
   });
 });
 
@@ -145,6 +202,20 @@ describe('createRepoContextLoader', () => {
     await firstLoader.load(ref);
     const secondLoader = createRepoContextLoader(f as unknown as typeof fetch);
     await secondLoader.load(ref);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('load와 prefetch가 hint를 넘긴다', async () => {
+    const f = fakeFetch(() => json({}), () => new Response('readme'));
+    const loader = createRepoContextLoader(f as unknown as typeof fetch);
+    await expect(loader.load(ref, { description: 'hint d', language: 'Go' })).resolves.toMatchObject({
+      description: 'hint d',
+      language: 'Go',
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+    const other = createRepoContextLoader(f as unknown as typeof fetch);
+    other.prefetch({ owner: 'a', name: 'b' }, { description: 'x' });
+    await new Promise((r) => setTimeout(r, 0));
     expect(f).toHaveBeenCalledTimes(2);
   });
 

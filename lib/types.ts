@@ -11,6 +11,12 @@ export interface Summary {
 
 export type ModelId = 'gemini-3.1-flash-lite' | 'gemini-3.8-flash';
 
+/** 레포 페이지에서 읽은 설명·언어. 있으면 GitHub API 호출을 아낀다. */
+export interface RepoHint {
+  description?: string;
+  language?: string | null;
+}
+
 export interface RepoContext {
   ref: RepoRef;
   description: string;

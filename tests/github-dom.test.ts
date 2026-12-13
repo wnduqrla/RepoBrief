@@ -37,6 +37,22 @@ describe('findRepoTargets', () => {
     ]);
   });
 
+  it('트렌딩 카드에서 설명과 언어를 읽는다', () => {
+    const t = findRepoTargets(load('trending.html'), '/trending');
+    expect(t[0]!.hint).toEqual({ description: 'Semantic diffs for JSON and YAML.', language: 'Rust' });
+  });
+
+  it('언어 요소가 없으면 language는 null', () => {
+    const t = findRepoTargets(load('trending.html'), '/trending');
+    expect(t[1]!.hint.language).toBeNull();
+  });
+
+  it('피드 포크 카드는 설명이 없다', () => {
+    const t = findRepoTargets(load('feed.html'), '/feed');
+    const fork = t.find((x) => x.ref.name === 'whiteboard-sync');
+    expect(fork!.hint.description).toBeUndefined();
+  });
+
   it('지원하지 않는 페이지면 빈 배열', () => {
     expect(findRepoTargets(load('trending.html'), '/acme/quickdiff')).toEqual([]);
   });

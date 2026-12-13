@@ -1,11 +1,19 @@
 import { SELECTORS } from './selectors';
-import type { RepoRef } from './types';
+import type { RepoHint, RepoRef } from './types';
 
 export interface RepoTarget {
   ref: RepoRef;
   starControl: HTMLElement;
   panelHost: HTMLElement;
   kind: 'trending' | 'feed';
+  /** 카드에서 읽은 설명·언어. API 호출을 아끼는 데 쓴다. */
+  hint: RepoHint;
+}
+
+function readHint(panelHost: HTMLElement): RepoHint {
+  const description = panelHost.querySelector(SELECTORS.description)?.textContent?.trim();
+  const language = panelHost.querySelector(SELECTORS.language)?.textContent?.trim();
+  return { description: description || undefined, language: language || null };
 }
 
 const STAR_ACTION = /^\/([\w.-]+)\/([\w.-]+)\/(?:un)?star$/;
@@ -34,7 +42,7 @@ export function findRepoTargets(root: ParentNode, pathname: string): RepoTarget[
     const m = STAR_ACTION.exec(action.split('?')[0]!);
     if (!m) continue;
     seen.add(panelHost);
-    targets.push({ ref: { owner: m[1]!, name: m[2]! }, starControl, panelHost, kind });
+    targets.push({ ref: { owner: m[1]!, name: m[2]! }, starControl, panelHost, kind, hint: readHint(panelHost) });
   }
   return targets;
 }

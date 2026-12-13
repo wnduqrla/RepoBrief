@@ -79,6 +79,7 @@ export async function fetchRepoContext(
   ref: RepoRef,
   fetchFn: typeof fetch = fetch,
   hint?: RepoHint,
+  token?: string,
 ): Promise<RepoContext> {
   let readme: string | null;
   let repoRes: Response | null = null;
@@ -94,9 +95,16 @@ export async function fetchRepoContext(
         lowInfo: readme.length < LOW_INFO_MIN_CHARS,
       };
     }
-    repoRes = await fetchFn(`${API}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}`, {
-      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-    });
+    const url = `${API}/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.name)}`;
+    const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    const trimmed = token?.trim();
+    if (trimmed) {
+      repoRes = await fetchFn(url, { headers: { ...headers, Authorization: `Bearer ${trimmed}` } });
+      // 만료·폐기된 토큰 때문에 요약이 막히면 안 되므로 토큰 없이 한 번 더 시도한다.
+      if (repoRes.status === 401) repoRes = await fetchFn(url, { headers });
+    } else {
+      repoRes = await fetchFn(url, { headers });
+    }
   } catch (e) {
     if (e instanceof TypeError) throw new SummarizeError('network');
     throw e;
@@ -126,7 +134,10 @@ export async function fetchRepoContext(
   };
 }
 
-export function createRepoContextLoader(fetchFn: typeof fetch = fetch): {
+export function createRepoContextLoader(
+  fetchFn: typeof fetch = fetch,
+  getToken: () => Promise<string> = async () => '',
+): {
   load(ref: RepoRef, hint?: RepoHint): Promise<RepoContext>;
   prefetch(ref: RepoRef, hint?: RepoHint): void;
 } {
@@ -139,7 +150,8 @@ export function createRepoContextLoader(fetchFn: typeof fetch = fetch): {
       p = (async () => {
         const cached = await getCachedRepoContext(ref).catch(() => null);
         if (cached) return cached;
-        const context = await fetchRepoContext(ref, fetchFn, hint);
+        const token = await getToken().catch(() => '');
+        const context = await fetchRepoContext(ref, fetchFn, hint, token);
         await setCachedRepoContext(ref, context).catch(() => {});
         return context;
       })();

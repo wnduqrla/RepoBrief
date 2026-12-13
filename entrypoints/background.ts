@@ -2,12 +2,12 @@ import { createBatcher } from '@/lib/batcher';
 import { getCached, setCached } from '@/lib/cache';
 import { streamGenerate } from '@/lib/gemini';
 import { createRepoContextLoader } from '@/lib/readme';
-import { apiKeyItem, getLocale, modelItem } from '@/lib/settings';
+import { apiKeyItem, getLocale, githubTokenItem, modelItem } from '@/lib/settings';
 import { prefetchIfNeeded, type SummarizeDeps } from '@/lib/summarize';
 import { SUMMARIZE_PORT, type BgMessage, type SummarizeRequest } from '@/lib/types';
 
 export default defineBackground(() => {
-  const loader = createRepoContextLoader();
+  const loader = createRepoContextLoader(fetch, () => githubTokenItem.getValue());
 
   const deps: SummarizeDeps = {
     getApiKey: () => apiKeyItem.getValue(),

@@ -208,6 +208,55 @@ describe('fetchRepoContext', () => {
   });
 });
 
+describe('fetchRepoContext 토큰', () => {
+  const isRaw = (u: string) => u.startsWith('https://raw.githubusercontent.com/');
+  const authOf = (init?: RequestInit) => (init?.headers as Record<string, string> | undefined)?.Authorization;
+  const spy = (repo: (init?: RequestInit) => Response) =>
+    vi.fn(async (url: string, init?: RequestInit) => (isRaw(url) ? new Response('', { status: 404 }) : repo(init)));
+
+  it('토큰이 있으면 API 요청에 Authorization 헤더를 붙인다', async () => {
+    const f = spy(() => json({ description: 'd' }));
+    await fetchRepoContext(ref, f as unknown as typeof fetch, {}, '  ghp_abc  ');
+    const apiCall = f.mock.calls.find(([u]) => !isRaw(u))!;
+    expect(authOf(apiCall[1])).toBe('Bearer ghp_abc');
+  });
+
+  it('raw 요청에는 토큰을 붙이지 않는다', async () => {
+    const f = spy(() => json({ description: 'd' }));
+    await fetchRepoContext(ref, f as unknown as typeof fetch, {}, 'ghp_abc');
+    const rawCalls = f.mock.calls.filter(([u]) => isRaw(u));
+    expect(rawCalls.length).toBeGreaterThan(0);
+    for (const [, init] of rawCalls) expect(init).toBeUndefined();
+  });
+
+  it('토큰이 없으면 헤더가 없다', async () => {
+    const f = spy(() => json({ description: 'd' }));
+    await fetchRepoContext(ref, f as unknown as typeof fetch, {}, '   ');
+    const apiCall = f.mock.calls.find(([u]) => !isRaw(u))!;
+    expect(authOf(apiCall[1])).toBeUndefined();
+  });
+
+  it('토큰이 거부되면 토큰 없이 다시 요청한다', async () => {
+    const f = spy((init) => (authOf(init) ? new Response('', { status: 401 }) : json({ description: 'ok' })));
+    const ctx = await fetchRepoContext(ref, f as unknown as typeof fetch, {}, 'ghp_bad');
+    expect(ctx.description).toBe('ok');
+    const apiCalls = f.mock.calls.filter(([u]) => !isRaw(u));
+    expect(apiCalls).toHaveLength(2);
+    expect(authOf(apiCalls[1]![1])).toBeUndefined();
+  });
+
+  it('loader는 로드할 때마다 토큰을 읽는다', async () => {
+    fakeBrowser.reset();
+    const f = spy(() => json({ description: 'd' }));
+    const getToken = vi.fn(async () => 'ghp_live');
+    const loader = createRepoContextLoader(f as unknown as typeof fetch, getToken);
+    await loader.load({ owner: 'x', name: 'y' }, {});
+    expect(getToken).toHaveBeenCalled();
+    const apiCall = f.mock.calls.find(([u]) => !isRaw(u))!;
+    expect(authOf(apiCall[1])).toBe('Bearer ghp_live');
+  });
+});
+
 describe('createRepoContextLoader', () => {
   beforeEach(() => fakeBrowser.reset());
 

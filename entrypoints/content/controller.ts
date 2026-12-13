@@ -26,6 +26,8 @@ export interface SummaryControllerOptions {
   onRateLimited?(retryAfterSec: number): void;
   /** 사용자가 버튼을 눌러 박스를 열었다(자동 요약이 이 레포를 다시 열지 않게). */
   onUserOpen?(): void;
+  /** 자동으로 연 박스가 잘못된 키 오류를 받았다(오류는 박스에 그대로 보여 준다). 키 없음처럼 자동 요약을 멈춘다. */
+  onInvalidKey?(): void;
 }
 
 /** 자동으로 연 박스가 받으면 자동 요약 재개를 예약하는 한도 오류 */
@@ -138,6 +140,8 @@ export function createSummaryController(o: SummaryControllerOptions): {
           finish(p);
           // 자동으로 연 박스도 한도 오류는 지금처럼 보여 주고, 한도가 풀리면 나머지 카드의 자동 요약을 재개한다.
           if (sentAuto && LIMIT_ERRORS.has(e.kind)) o.onRateLimited?.(e.retryAfterSec ?? DEFAULT_PAUSE_SEC);
+          // 키가 잘못됐으면 다른 카드도 같은 오류를 받을 테니 자동 요약을 멈춘다.
+          if (sentAuto && e.kind === 'invalid-key') o.onInvalidKey?.();
           break;
       }
     });
@@ -145,6 +149,8 @@ export function createSummaryController(o: SummaryControllerOptions): {
     p.onDisconnect.addListener(() => {
       if (port !== p) return;
       port = null;
+      // 아직 아무것도 보이지 않은 자동 요청은 조용히 접는다. 자동 요약은 이 레포를 연 것으로 기억해 되풀이하지 않는다.
+      if (auto && !shown) return close();
       render(errorState('network'));
     });
     p.postMessage({ type: 'summarize', ref: o.ref, hint: o.hint, ...(isAuto && { auto: true }) });

@@ -23,6 +23,7 @@ export function createAutoSummary(o: {
   register(key: string, el: Element, open: () => void, onRemoved?: () => boolean): void;
   paused(key: string, retryAfterSec?: number): void;
   rateLimited(retryAfterSec: number): void;
+  invalidKey(): void;
   markOpened(key: string): void;
   enabledChanged(): void;
 } {
@@ -32,7 +33,7 @@ export function createAutoSummary(o: {
   const visible = new Set<Card>();
   /** 한도로 멈춰 재개를 기다리는 중. 그동안 새로 보인 카드는 열지 않고, 시각이 되면 한꺼번에 연다. */
   let retryScheduled = false;
-  /** 키가 없어 멈췄다. 설정이 바뀌거나(enabledChanged) 페이지를 새로 열 때까지 열지 않는다. */
+  /** 키가 없거나 잘못돼 멈췄다. 설정이 바뀌거나(enabledChanged) 페이지를 새로 열 때까지 열지 않는다. */
   let stopped = false;
 
   function tryOpen(card: Card) {
@@ -87,13 +88,18 @@ export function createAutoSummary(o: {
       scheduleResume(retryAfterSec);
     },
 
+    invalidKey() {
+      // 그 카드는 오류를 펼쳐 보여 주고 있으니 기억에 남겨 두고, 키 없음처럼 설정이 바뀔 때까지 멈춘다.
+      stopped = true;
+    },
+
     /** 사용자가 직접 연 레포. 접어도 자동으로 다시 열지 않는다. */
     markOpened(key) {
       opened.add(key);
     },
 
     enabledChanged() {
-      // 설정을 다시 저장하면 키 없음 멈춤도 풀린다(키 자체는 읽지 않는다).
+      // 설정을 다시 저장하면 키 없음·잘못된 키 멈춤도 풀린다(키 자체는 읽지 않는다).
       stopped = false;
       if (o.isEnabled()) openVisible();
     },

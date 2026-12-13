@@ -29,6 +29,7 @@ function setup(hint?: { description?: string; language?: string | null }) {
   const onPaused = vi.fn();
   const onRateLimited = vi.fn();
   const onUserOpen = vi.fn();
+  const onInvalidKey = vi.fn();
   const c = createSummaryController({
     ref,
     hint,
@@ -44,8 +45,9 @@ function setup(hint?: { description?: string; language?: string | null }) {
     onPaused,
     onRateLimited,
     onUserOpen,
+    onInvalidKey,
   });
-  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited, onUserOpen };
+  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited, onUserOpen, onInvalidKey };
 }
 
 describe('createSummaryController', () => {
@@ -285,6 +287,45 @@ describe('createSummaryController', () => {
     ports[2]!.emit({ type: 'error', kind: 'busy' });
     expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'busy' });
     expect(onRateLimited).toHaveBeenCalledTimes(2);
+  });
+
+  it('숨은 자동 상자는 연결이 끊겨도 펼치지 않는다', () => {
+    const { c, ports, states, visible, expanded, onPaused } = setup();
+    c.open({ auto: true });
+    ports[0]!.drop();
+    expect(states).toEqual([]);
+    expect(visible).not.toContain(true);
+    expect(expanded).not.toContain(true);
+    // 자동 요약 쪽 기억은 그대로 둔다(다시 열면 같은 끊김이 되풀이될 수 있다)
+    expect(onPaused).not.toHaveBeenCalled();
+    // 사용자가 누르면 새로 요청한다
+    c.toggle();
+    expect(ports).toHaveLength(2);
+    expect(ports[1]!.postMessage).toHaveBeenCalledWith({ type: 'summarize', ref });
+
+    // 이미 펼친 자동 상자는 지금처럼 network 오류
+    const shown = setup();
+    shown.c.open({ auto: true });
+    shown.ports[0]!.emit({ type: 'start', model: 'gemini-3.1-flash-lite' });
+    shown.ports[0]!.drop();
+    expect(shown.states.at(-1)).toMatchObject({ status: 'error', kind: 'network' });
+  });
+
+  it('자동 상자가 잘못된 키 오류를 받으면 자동 요약을 멈춘다', () => {
+    const { c, ports, states, visible, onInvalidKey, onPaused } = setup();
+    c.open({ auto: true });
+    ports[0]!.emit({ type: 'error', kind: 'invalid-key' });
+    // 오류는 그대로 보여 준다
+    expect(states.at(-1)).toMatchObject({ status: 'error', kind: 'invalid-key' });
+    expect(visible.at(-1)).toBe(true);
+    expect(onInvalidKey).toHaveBeenCalledOnce();
+    expect(onPaused).not.toHaveBeenCalled();
+
+    // 직접 연 상자는 자동 요약과 상관없다
+    const manual = setup();
+    manual.c.toggle();
+    manual.ports[0]!.emit({ type: 'error', kind: 'invalid-key' });
+    expect(manual.onInvalidKey).not.toHaveBeenCalled();
   });
 
   it('직접 연 상자의 한도 오류는 지금처럼 보여 준다', () => {

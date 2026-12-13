@@ -1,8 +1,9 @@
+import { createBatcher } from '@/lib/batcher';
 import { getCached, setCached } from '@/lib/cache';
 import { streamGenerate } from '@/lib/gemini';
 import { createRepoContextLoader } from '@/lib/readme';
 import { apiKeyItem, getLocale, modelItem } from '@/lib/settings';
-import { prefetchIfNeeded, summarize, type SummarizeDeps } from '@/lib/summarize';
+import { prefetchIfNeeded, type SummarizeDeps } from '@/lib/summarize';
 import { SUMMARIZE_PORT, type BgMessage, type SummarizeRequest } from '@/lib/types';
 
 export default defineBackground(() => {
@@ -18,6 +19,7 @@ export default defineBackground(() => {
     setCached,
     now: () => Date.now(),
   };
+  const batcher = createBatcher(deps);
 
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void browser.runtime.openOptionsPage();
@@ -29,7 +31,13 @@ export default defineBackground(() => {
     port.onDisconnect.addListener(() => controller.abort());
     port.onMessage.addListener((msg: SummarizeRequest) => {
       if (msg?.type !== 'summarize') return;
-      void summarize(msg.ref, deps, (event) => port.postMessage(event), controller.signal, msg.hint);
+      batcher.submit({
+        ref: msg.ref,
+        hint: msg.hint,
+        auto: msg.auto === true,
+        emit: (e) => port.postMessage(e),
+        signal: controller.signal,
+      });
     });
   });
 

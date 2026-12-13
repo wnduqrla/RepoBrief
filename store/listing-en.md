@@ -17,6 +17,7 @@ RepoBrief adds a "Summarize" button next to each repository's Star button. One c
 Features
 - Looks and feels like a native GitHub feature (light and dark themes)
 - Summarize only the repos you care about, so your free API quota lasts
+- Optional auto summary (off by default) summarizes the repos visible on screen, using more of your Gemini free limit
 - Results stream in as they're generated
 - Summaries are cached for 7 days and reopen instantly
 - English and Korean (switch in settings; summaries follow the language you choose)
@@ -30,7 +31,7 @@ How to use
 Developer Tools
 
 ## Permission justifications
-- `storage`: saves your Gemini API key, model and language settings, summaries (7 days), and public repository context (24 hours) in your browser.
+- `storage`: saves your Gemini API key, model, language and auto summary settings, summaries (7 days), and public repository context (24 hours) in your browser.
 - `https://raw.githubusercontent.com/*`: fetches the README of the public repository you summarize without using the REST API quota.
 - `https://api.github.com/*`: fetches the repository's metadata only when its README cannot be found or the card shows no description or language.
 - `https://generativelanguage.googleapis.com/*`: sends the summary request to the Google Gemini API with your key.

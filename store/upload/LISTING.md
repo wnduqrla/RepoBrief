@@ -16,6 +16,7 @@ RepoBrief adds a "Summarize" button next to each repository's Star button. One c
 Features
 - Looks and feels like a native GitHub feature (light and dark themes)
 - Summarize only the repos you care about, so your free API quota lasts
+- Optional auto summary (off by default) summarizes the repos visible on screen, using more of your Gemini free limit
 - Results stream in as they're generated
 - Summaries are cached for 7 days and reopen instantly
 - English and Korean (switch in settings; summaries follow the language you choose)
@@ -43,6 +44,7 @@ RepoBrief는 각 레포의 Star 버튼 옆에 "요약" 버튼을 붙여요. 한 
 특징
 - GitHub 화면에 자연스럽게 녹아드는 디자인 (라이트·다크 테마 지원)
 - 궁금한 레포만 골라서 요약하므로 무료 API 한도를 아낄 수 있어요
+- 선택 기능인 자동 요약(기본 꺼짐)을 켜면 화면에 보이는 레포를 알아서 요약해요. Gemini 무료 한도를 더 많이 써요
 - 결과가 생성되는 대로 바로 보여줘요
 - 한 번 요약한 레포는 7일 동안 저장해 즉시 다시 보여줘요
 - 한국어·영어 지원 (설정에서 바꾸면 요약도 그 언어로 나와요)
@@ -77,12 +79,12 @@ RepoBrief는 각 레포의 Star 버튼 옆에 "요약" 버튼을 붙여요. 한 
 
 ### 전용 목적 설명
 ```
-RepoBrief summarizes GitHub repositories in three lines (problem, solution, audience) directly on GitHub Trending and the GitHub feed. When the user clicks the Summarize button next to a repository's Star button, it reads the description and language shown on the card, fetches the repository's README, and asks the Google Gemini API, using the user's own API key, for a short summary shown inline on the page.
+RepoBrief summarizes GitHub repositories in three lines (problem, solution, audience) directly on GitHub Trending and the GitHub feed. When the user clicks the Summarize button next to a repository's Star button (or, only if the user turns on the optional auto summary setting, when a repository appears on screen on the feed or Trending), it reads the description and language shown on the card, fetches the repository's README, and asks the Google Gemini API, using the user's own API key, for a short summary shown inline on the page.
 ```
 
 ### storage 사용 근거
 ```
-Stores the user's own Gemini API key, the selected model and language, and cached summaries (kept up to 7 days so the same repository is not summarized twice) and a 24-hour cache of repository information in chrome.storage.local. Nothing is synced or sent to a developer server, and the user can clear it from the settings page.
+Stores the user's own Gemini API key, the selected model and language, the optional auto summary setting, and cached summaries (kept up to 7 days so the same repository is not summarized twice) and a 24-hour cache of repository information in chrome.storage.local. Nothing is synced or sent to a developer server, and the user can clear it from the settings page.
 ```
 
 ### 호스트 권한 사용 근거
@@ -90,7 +92,7 @@ Stores the user's own Gemini API key, the selected model and language, and cache
 https://github.com/* (content script): adds the Summarize button next to Star, reads the description and primary language shown on the card, and shows the summary panel on GitHub Trending and the feed.
 https://raw.githubusercontent.com/*: fetches the README of the repository the user chooses to summarize.
 https://api.github.com/*: fetches the repository description, topics and primary language only when no README is found or the card shows no description or language.
-https://generativelanguage.googleapis.com/*: sends that repository information to the Google Gemini API with the user's own API key to generate the summary.
+https://generativelanguage.googleapis.com/*: sends that repository information to the Google Gemini API with the user's own API key to generate the summary, on click or, only if the user enabled auto summary, for repositories visible on screen (several repositories may be sent in one request).
 No other sites are accessed.
 ```
 

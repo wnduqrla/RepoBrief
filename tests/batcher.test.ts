@@ -233,6 +233,25 @@ describe('batcher', () => {
     expect(deps.setCached).toHaveBeenCalledWith(a, expect.anything());
   });
 
+  it('레포 하나짜리 묶음은 구분줄 없이 세 줄만 와도 done', async () => {
+    const a = repo(0);
+    const s = summaryOf(a);
+    const text = `문제: ${s.problem}\n해결: ${s.solution}\n대상: ${s.audience}\n`;
+    const deps = makeDeps({
+      stream: asStream(async function* () {
+        for (let i = 0; i < text.length; i += 5) yield text.slice(i, i + 5);
+      }),
+    });
+    const b = createBatcher(deps);
+    const ja = job(a, false);
+    b.submit(ja.job);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    expect(ja.events[0]).toEqual({ type: 'start', model: MODEL });
+    expect(ja.events.filter((e) => e.type === 'delta').length).toBeGreaterThan(1);
+    expect(ja.events.at(-1)).toEqual(doneOf(a));
+    expect(deps.setCached).toHaveBeenCalledWith(a, expect.objectContaining({ summary: s }));
+  });
+
   it('블록이 없는 레포는 그 레포만 오류', async () => {
     const [a, c] = repos(2) as [RepoRef, RepoRef];
     const deps = makeDeps({

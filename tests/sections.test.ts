@@ -79,6 +79,22 @@ describe('splitBlocks', () => {
     expect(m.has('q/w')).toBe(false);
   });
 
+  it('레포가 하나면 구분줄이 없어도 그 레포 블록', () => {
+    const one = [{ owner: 'a', name: 'x' }];
+    const m = splitBlocks('\n문제: A\n해결: B\n대상: C\n', one);
+    expect(m.get('a/x')).toEqual({ text: '문제: A\n해결: B\n대상: C', closed: false });
+    // 구분줄이 있으면 그대로 그 뒤만 블록
+    expect(splitBlocks('머리말\n=== a/x ===\n문제: A', one).get('a/x')!.text).toBe('문제: A');
+    // 레포가 둘이면 구분줄 없는 응답을 어느 레포에도 주지 않는다
+    expect(splitBlocks('문제: A\n해결: B\n대상: C', refs).size).toBe(0);
+  });
+
+  it('제목 표시가 붙은 구분줄도 인정한다', () => {
+    const m = splitBlocks('### === a/x ===\n문제: A\n## **=== b/y ===**\n문제: D', refs);
+    expect(m.get('a/x')).toEqual({ text: '문제: A', closed: true });
+    expect(m.get('b/y')).toEqual({ text: '문제: D', closed: false });
+  });
+
   it('순서가 바뀌어도 이름으로 매핑한다', () => {
     const m = splitBlocks('=== b/y ===\n문제: D\n=== a/x ===\n문제: A', refs);
     expect(m.get('a/x')!.text).toBe('문제: A');

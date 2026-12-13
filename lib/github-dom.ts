@@ -14,7 +14,8 @@ function readHint(panelHost: HTMLElement, kind: RepoTarget['kind']): RepoHint | 
   const selector = kind === 'trending' ? SELECTORS.trendingDescription : SELECTORS.feedDescription;
   let description: string | undefined;
   for (const el of panelHost.querySelectorAll(selector)) {
-    if (el.closest(SELECTORS.starContainer)) continue;
+    // 감싸는 div가 카드 전체 글자를 가져가지 않도록 글자만 있는 요소만 본다.
+    if (el.childElementCount > 0 || el.closest(SELECTORS.starContainer)) continue;
     const text = el.textContent?.trim();
     if (text) {
       description = text;

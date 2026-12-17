@@ -53,7 +53,7 @@ export async function mountOne(ctx: ContentScriptContext, target: RepoTarget, au
     getModel: () => currentModel,
     onPaused: (sec) => auto.paused(key, sec),
     onRateLimited: (sec) => auto.rateLimited(sec),
-    onUserOpen: () => auto.markOpened(key),
+    onUserToggle: () => auto.userToggled(key),
     onInvalidKey: () => auto.invalidKey(),
   });
   toggle = controller.toggle;

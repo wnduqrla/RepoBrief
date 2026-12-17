@@ -17,7 +17,7 @@ function setup(enabled = true) {
     isEnabled: () => state.enabled,
     setTimeout: (fn, ms) => timers.push({ fn, ms }),
   });
-  const card = (key: string, onRemoved?: () => boolean) => {
+  const card = (key: string, onRemoved?: () => void) => {
     const el = document.createElement('article');
     const open = vi.fn();
     auto.register(key, el, open, onRemoved);
@@ -58,14 +58,45 @@ describe('createAutoSummary', () => {
     expect(a.open).toHaveBeenCalledOnce();
   });
 
-  it('같은 레포 카드가 둘이면 처음 보인 카드만 연다', () => {
+  it('같은 레포 카드가 여러 개면 보이는 카드마다 연다', () => {
     const { card } = setup();
     const first = card('o/r');
     const second = card('o/r');
     second.show();
     first.show();
+    first.show();
     expect(second.open).toHaveBeenCalledOnce();
-    expect(first.open).not.toHaveBeenCalled();
+    expect(first.open).toHaveBeenCalledOnce();
+  });
+
+  it('사용자가 열거나 접은 레포는 같은 레포의 다른 카드도 열지 않는다', () => {
+    const { auto, card } = setup();
+    const a = card('o/r');
+    a.show();
+    auto.userToggled('o/r'); // 자동으로 열린 박스를 사용자가 접었다
+    const other = card('o/r');
+    other.show();
+    expect(other.open).not.toHaveBeenCalled();
+    // 뒤로 가기로 다시 만든 카드도 마찬가지
+    a.remove();
+    const back = card('o/r');
+    back.show();
+    expect(back.open).not.toHaveBeenCalled();
+  });
+
+  it('paused는 그 레포의 카드를 모두 다시 열 수 있게 한다', () => {
+    const { auto, card, timers } = setup();
+    const a = card('o/r');
+    const b = card('o/r');
+    const c = card('x/y');
+    a.show();
+    b.show();
+    c.show();
+    auto.paused('o/r', 30);
+    timers[0]!.fn();
+    expect(a.open).toHaveBeenCalledTimes(2);
+    expect(b.open).toHaveBeenCalledTimes(2);
+    expect(c.open).toHaveBeenCalledOnce();
   });
 
   it('paused를 받으면 시간이 지난 뒤 보이는 카드를 다시 연다', () => {
@@ -181,7 +212,7 @@ describe('createAutoSummary', () => {
     a.show();
     auto.paused('o/r', 30);
     b.show(); // 재개 대기 중이라 열리지 않았다
-    auto.markOpened('x/y'); // 사용자가 눌러 열었다가 접었다
+    auto.userToggled('x/y'); // 사용자가 눌러 열었다가 접었다
     timers[0]!.fn();
     expect(a.open).toHaveBeenCalledTimes(2);
     expect(b.open).not.toHaveBeenCalled();
@@ -210,28 +241,20 @@ describe('createAutoSummary', () => {
     expect(b.open).not.toHaveBeenCalled();
   });
 
-  it('카드가 사라지면 진행 중인 자동 요청을 끊는다', () => {
+  it('카드가 사라지면 진행 중인 자동 요청을 끊고, 다시 만든 카드는 연다', () => {
     const { auto, card, timers } = setup();
-    // 아직 끝나지 않은 자동 요청: 끊고, 돌아오면 다시 열 수 있게 기억에서 뺀다
-    const inFlight = vi.fn(() => true);
-    const a = card('o/r', inFlight);
+    const dispose = vi.fn();
+    const a = card('o/r', dispose);
     a.show();
     a.remove();
-    expect(inFlight).toHaveBeenCalledOnce();
+    expect(dispose).toHaveBeenCalledOnce();
     // 사라진 카드는 재개 때 열지 않는다
     auto.rateLimited(1);
     timers[0]!.fn();
     expect(a.open).toHaveBeenCalledOnce();
+    // 뒤로 가기로 다시 만든 카드는 새 카드라 연다(끝난 요약은 캐시에서 바로 온다)
     const back = card('o/r');
     back.show();
     expect(back.open).toHaveBeenCalledOnce();
-
-    // 이미 끝난 요청: 기억은 그대로라 다시 열지 않는다
-    const b = card('x/y', () => false);
-    b.show();
-    b.remove();
-    const bBack = card('x/y');
-    bBack.show();
-    expect(bBack.open).not.toHaveBeenCalled();
   });
 });

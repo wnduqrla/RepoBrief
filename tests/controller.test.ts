@@ -28,7 +28,7 @@ function setup(hint?: { description?: string; language?: string | null }) {
   const openOptions = vi.fn();
   const onPaused = vi.fn();
   const onRateLimited = vi.fn();
-  const onUserOpen = vi.fn();
+  const onUserToggle = vi.fn();
   const onInvalidKey = vi.fn();
   const c = createSummaryController({
     ref,
@@ -44,10 +44,10 @@ function setup(hint?: { description?: string; language?: string | null }) {
     getModel: () => 'gemini-3.1-flash-lite',
     onPaused,
     onRateLimited,
-    onUserOpen,
+    onUserToggle,
     onInvalidKey,
   });
-  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited, onUserOpen, onInvalidKey };
+  return { c, ports, states, visible, expanded, openOptions, onPaused, onRateLimited, onUserToggle, onInvalidKey };
 }
 
 describe('createSummaryController', () => {
@@ -194,10 +194,10 @@ describe('createSummaryController', () => {
   });
 
   it('숨은 채 진행 중인 자동 요청을 누르면 바로 펼치고, 그 뒤 paused면 직접 요청으로 다시 보낸다', () => {
-    const { c, ports, states, visible, onPaused, onUserOpen } = setup();
+    const { c, ports, states, visible, onPaused, onUserToggle } = setup();
     c.open({ auto: true });
     c.toggle();
-    expect(onUserOpen).toHaveBeenCalledOnce();
+    expect(onUserToggle).toHaveBeenCalledOnce();
     expect(visible.at(-1)).toBe(true);
     expect(states.at(-1)).toEqual({ status: 'loading', model: 'gemini-3.1-flash-lite' });
     expect(ports).toHaveLength(1);
@@ -209,15 +209,20 @@ describe('createSummaryController', () => {
     // 다음 누름은 접는다
     c.toggle();
     expect(visible.at(-1)).toBe(false);
+    expect(onUserToggle).toHaveBeenCalledTimes(2);
   });
 
-  it('직접 열 때만 onUserOpen을 부른다', () => {
-    const { c, onUserOpen } = setup();
+  it('사용자가 누를 때만 onUserToggle을 부른다(열 때와 접을 때 모두)', () => {
+    const { c, ports, onUserToggle } = setup();
     c.toggle();
     c.toggle();
-    expect(onUserOpen).toHaveBeenCalledOnce();
+    expect(onUserToggle).toHaveBeenCalledTimes(2);
     c.open({ auto: true });
-    expect(onUserOpen).toHaveBeenCalledOnce();
+    ports[1]!.emit({ type: 'start', model: 'gemini-3.1-flash-lite' });
+    expect(onUserToggle).toHaveBeenCalledTimes(2);
+    // 자동으로 펼쳐진 박스를 접어도 부른다
+    c.toggle();
+    expect(onUserToggle).toHaveBeenCalledTimes(3);
   });
 
   it('open()은 클릭처럼 auto 없이 요청한다', () => {
@@ -353,21 +358,17 @@ describe('createSummaryController', () => {
     ports[0]!.emit({ type: 'start', model: 'gemini-3.1-flash-lite' });
     const n = states.length;
     const v = visible.length;
-    expect(c.dispose()).toBe(true);
+    c.dispose();
     expect(ports[0]!.disconnect).toHaveBeenCalled();
     ports[0]!.emit({ type: 'delta', text: '문제: X' });
     ports[0]!.drop();
     expect(states).toHaveLength(n);
     expect(visible).toHaveLength(v);
 
-    // 끝난 요청, 직접 연 요청은 false
-    const done = setup();
-    done.c.open({ auto: true });
-    done.ports[0]!.emit({ type: 'done', summary: { problem: 'A', solution: 'B', audience: 'C' }, model: 'gemini-3.1-flash-lite', lowInfo: false, cached: true });
-    expect(done.c.dispose()).toBe(false);
+    // 직접 연 요청도 끊는다
     const manual = setup();
     manual.c.toggle();
-    expect(manual.c.dispose()).toBe(false);
+    manual.c.dispose();
     expect(manual.ports[0]!.disconnect).toHaveBeenCalled();
   });
 });

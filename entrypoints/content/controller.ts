@@ -24,8 +24,8 @@ export interface SummaryControllerOptions {
   onPaused?(retryAfterSec?: number): void;
   /** 자동으로 연 박스가 한도 오류를 받았다(오류는 박스에 그대로 보여 준다). 이 시간 뒤 자동 요약을 재개한다. */
   onRateLimited?(retryAfterSec: number): void;
-  /** 사용자가 버튼을 눌러 박스를 열었다(자동 요약이 이 레포를 다시 열지 않게). */
-  onUserOpen?(): void;
+  /** 사용자가 버튼을 눌러 박스를 열거나 접었다(자동 요약이 이 레포를 다시 열지 않게). */
+  onUserToggle?(): void;
   /** 자동으로 연 박스가 잘못된 키 오류를 받았다(오류는 박스에 그대로 보여 준다). 키 없음처럼 자동 요약을 멈춘다. */
   onInvalidKey?(): void;
 }
@@ -44,8 +44,8 @@ export function createSummaryController(o: SummaryControllerOptions): {
   toggle(): void;
   /** 닫혀 있을 때만 연다. auto면 화면에 보여서 자동으로 연 요청이다. */
   open(opts?: { auto?: boolean }): void;
-  /** 카드가 사라졌다: 진행 중인 요청을 그리지 않고 끊는다. 끝나지 않은 자동 요청이었으면 true. */
-  dispose(): boolean;
+  /** 카드가 사라졌다: 진행 중인 요청을 그리지 않고 끊는다. */
+  dispose(): void;
 } {
   let port: PortLike | null = null;
   /** 요청이 진행 중이거나 박스가 펼쳐져 있다 */
@@ -170,8 +170,8 @@ export function createSummaryController(o: SummaryControllerOptions): {
 
   return {
     toggle() {
+      o.onUserToggle?.();
       if (open && shown) return close();
-      o.onUserOpen?.();
       if (!open) return start(false);
       // 숨은 채 진행 중인 자동 요청: 새로 보내지 않고 펼쳐서 이어 받는다.
       auto = false;
@@ -181,13 +181,11 @@ export function createSummaryController(o: SummaryControllerOptions): {
       if (!open) start(opts?.auto === true);
     },
     dispose() {
-      const unfinishedAuto = port !== null && auto;
       open = false;
       auto = sentAuto = false;
       const p = port;
       port = null;
       p?.disconnect();
-      return unfinishedAuto;
     },
   };
 }
